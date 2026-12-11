@@ -1,0 +1,15 @@
+name = "zara-restock-bot"
+main = "index.js"
+compatibility_date = "2026-12-11"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "PENDING"
+id = "4de5c71ac5504bb893ae045570b0eb1d"
+
+[vars]
+GITHUB_REPO = "oinatzgarcia/restock-telegram"
+GITHUB_BRANCH = "main"
+GITHUB_WORKFLOW_FILE = "check.yml"
+# Configura aquí tus IDs reales; no los publiques en el repo.
+ALLOWED_CHAT_IDS = "123456789,987654321"
