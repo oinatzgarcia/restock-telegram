@@ -1,0 +1,16 @@
+{
+ "skusAvailability": [
+  {
+   "sku": 450244946,
+   "availability": "out_of_stock"
+  },
+  {
+   "sku": 450244945,
+   "availability": "out_of_stock"
+  },
+  {
+   "sku": 450244943,
+   "availability": "in_stock"
+  }
+ ]
+}

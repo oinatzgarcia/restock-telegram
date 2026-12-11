@@ -1,0 +1,48 @@
+{
+  "_help": "Configuración que lee el workflow Check Zara stock. Edita chat_ids y products, y haz commit. Las claves que empiezan por '_' se ignoran: son comentarios porque JSON no admite comentarios.",
+  "_limitation": "Aviso: las peticiones con requests pueden recibir bm-verify aunque salgan de una IP doméstica. Prueba del 2026-12-09 desde un Mac: HTTP 200, 2.505 bytes, bm-verify en el cuerpo y sin viewPayload. La estrategia D usa Playwright headless (Chromium) con playwright-stealth como best-effort: puede resolver desafíos JavaScript básicos de Akamai, pero no un CAPTCHA real ni detección avanzada de bots. No hay garantía de comprobaciones.",
+  "_playwright_help": "playwright_enabled: activa la estrategia D (true por defecto). Si requests (A/B/C) no consigue una ficha válida (por ejemplo, por bm-verify), se abre un Chromium headless con playwright-stealth para cargar la ficha y leer viewPayload. GitHub Actions instala el navegador con 'python -m playwright install --with-deps chromium'; en local ejecuta 'python -m playwright install chromium'. No resuelve un CAPTCHA real: es best-effort.",
+  "_token_help": "No escribas aquí el token en GitHub: déjalo vacío y configura el secreto TELEGRAM_BOT_TOKEN en Settings > Secrets and variables > Actions > New repository secret. En local puedes usar la variable de entorno TELEGRAM_BOT_TOKEN, que tiene prioridad sobre este campo. Nunca hagas commit de un token.",
+  "playwright_enabled": true,
+  "telegram_bot_token": "",
+  "_chat_ids_help": "Pon aquí los IDs que recibirán los avisos. IDs privados: números positivos (por ejemplo 123456789). Grupos: números negativos (por ejemplo -1001234567890). Cada persona debe abrir el bot y enviar /start antes de recibir mensajes privados. Ejemplo: [123456789, 987654321].",
+  "chat_ids": [],
+  "_timing_help": "request_timeout_seconds: tiempo máximo por petición HTTP. min_interval_seconds: pausa mínima entre peticiones a Zara.",
+  "request_timeout_seconds": 20,
+  "min_interval_seconds": 2,
+  "_confirmations_help": "required_confirmations: comprobaciones consecutivas con stock antes de avisar. cooldown_minutes: minutos mínimos entre avisos del mismo producto/talla (watch item), no por chat. error_notify_cooldown_minutes: minutos entre diagnósticos de error.",
+  "required_confirmations": 2,
+  "cooldown_minutes": 30,
+  "error_notify_cooldown_minutes": 360,
+  "_first_seen_help": "notify_when_first_seen_in_stock: si es true, permite que la primera observación de stock (por ejemplo, un producto que ya estaba disponible al añadirlo) pueda avisar. NO salta required_confirmations: sigue necesitando las comprobaciones configuradas. Por defecto false.",
+  "notify_when_first_seen_in_stock": false,
+  "_products_help": "products: lista de productos. Campos: name (etiqueta libre), url (URL exacta de la ficha del producto; acepta referencias p... y pT..., y rechaza URLs de categoría), size (talla exacta) o sizes (array), color (opcional, etiqueta exacta), enabled (opcional; false para pausar). Usa size o sizes, no ambos.",
+  "products": [
+    {
+      "_comment": "Producto de ejemplo real. Cambia \"size\": \"M\" por tu talla exacta, tal y como aparece en la web (por ejemplo \"S\", \"L\", \"38\", \"EU 38\" o \"Única\").",
+      "name": "Cazadora relaxed fit efecto piel (ejemplo 1)",
+      "url": "https://www.zara.com/es/es/cazadora-relaxed-fit-efecto-piel-p08281401.html?v1=547126797&v2=2436823",
+      "size": "M",
+      "enabled": true
+    },
+    {
+      "_comment": "Segundo producto de ejemplo. Si el color es ambiguo, añade \"color\": \"<etiqueta exacta>\" (por ejemplo \"Negro\"). Para vigilar varias tallas, sustituye \"size\" por \"sizes\": [\"S\", \"M\", \"L\"].",
+      "name": "Cazadora relaxed fit efecto piel (ejemplo 2)",
+      "url": "https://www.zara.com/es/es/cazadora-relaxed-fit-efecto-piel-p08281402.html?v1=563359450&v2=2436823",
+      "size": "M",
+      "enabled": true
+    },
+    {
+      "name": "Baggy fit tiro medio brillos TRF jeans",
+      "url": "https://www.zara.com/es/es/baggy-fit-tiro-medio-brillos-trf-jeans-p08727216.html?v1=545485906",
+      "size": "36",
+      "enabled": true
+    },
+    {
+      "name": "Top Perkins encaje",
+      "url": "https://www.zara.com/es/es/top-perkins-encaje-p01355471.html?v1=559586097",
+      "size": "M",
+      "enabled": true
+    }
+  ]
+}

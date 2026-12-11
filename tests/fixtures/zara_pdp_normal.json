@@ -1,0 +1,203 @@
+{
+ "analyticsData": {
+  "pageType": "PRODUCT_DETAILS",
+  "page": {
+   "currency": "EUR"
+  }
+ },
+ "clientAppConfig": {
+  "storeId": 10701,
+  "formatterConfig": {
+   "currency": "EUR"
+  }
+ },
+ "product": {
+  "id": 547102810,
+  "name": "CAZADORA RELAXED FIT EFECTO PIEL",
+  "detail": {
+   "reference": "08281401-I2026",
+   "colors": [
+    {
+     "id": "800",
+     "productId": 547126797,
+     "name": "Negro",
+     "reference": "C08281401800000-I2026",
+     "price": 2999,
+     "pricing": {
+      "price": {
+       "value": 2999,
+       "currency": {
+        "code": "EUR",
+        "exponent": -2
+       }
+      },
+      "promotions": [
+       {
+        "name": "ECOMLOAD_SEASON_PROMO_POST_FRIDAY_GENERAL_88511_ZARA_ES",
+        "startDate": "2026-11-20T23:00:00Z",
+        "endDate": "2027-01-07T01:30:00Z"
+       }
+      ]
+     },
+     "sizes": [
+      {
+       "availability": "low_on_stock",
+       "equivalentSizeId": 102,
+       "id": 2,
+       "name": "S",
+       "oldPrice": 5995,
+       "price": 2999,
+       "displayDiscountPercentage": 49,
+       "discountPercentage": "49%",
+       "discountLabel": "-49%",
+       "reference": "0828140180002-I2026",
+       "sku": 547102811,
+       "attributes": [
+        {
+         "type": "Valued",
+         "identifier": "CONFECTION",
+         "name": "CONFECTION",
+         "values": [
+          "KH"
+         ],
+         "properties": {}
+        },
+        {
+         "type": "Mark",
+         "identifier": "CONFECTION",
+         "name": "CONFECTION",
+         "values": [],
+         "properties": {}
+        }
+       ],
+       "demand": "DEMAND_RUNNING_OUT"
+      },
+      {
+       "availability": "low_on_stock",
+       "equivalentSizeId": 103,
+       "id": 3,
+       "name": "M",
+       "oldPrice": 5995,
+       "price": 2999,
+       "displayDiscountPercentage": 49,
+       "discountPercentage": "49%",
+       "discountLabel": "-49%",
+       "reference": "0828140180003-I2026",
+       "sku": 547102812,
+       "attributes": [
+        {
+         "type": "Valued",
+         "identifier": "CONFECTION",
+         "name": "CONFECTION",
+         "values": [
+          "KH"
+         ],
+         "properties": {}
+        },
+        {
+         "type": "Mark",
+         "identifier": "CONFECTION",
+         "name": "CONFECTION",
+         "values": [],
+         "properties": {}
+        }
+       ],
+       "demand": "DEMAND_RUNNING_OUT"
+      },
+      {
+       "availability": "low_on_stock",
+       "equivalentSizeId": 104,
+       "id": 4,
+       "name": "L",
+       "oldPrice": 5995,
+       "price": 2999,
+       "displayDiscountPercentage": 49,
+       "discountPercentage": "49%",
+       "discountLabel": "-49%",
+       "reference": "0828140180004-I2026",
+       "sku": 547102813,
+       "attributes": [
+        {
+         "type": "Valued",
+         "identifier": "CONFECTION",
+         "name": "CONFECTION",
+         "values": [
+          "KH"
+         ],
+         "properties": {}
+        },
+        {
+         "type": "Mark",
+         "identifier": "CONFECTION",
+         "name": "CONFECTION",
+         "values": [],
+         "properties": {}
+        }
+       ],
+       "demand": "DEMAND_RUNNING_OUT"
+      },
+      {
+       "availability": "out_of_stock",
+       "equivalentSizeId": 105,
+       "id": 5,
+       "name": "XL",
+       "oldPrice": 5995,
+       "price": 2999,
+       "displayDiscountPercentage": 49,
+       "discountPercentage": "49%",
+       "discountLabel": "-49%",
+       "reference": "0828140180005-I2026",
+       "sku": 547102815,
+       "attributes": [
+        {
+         "type": "Valued",
+         "identifier": "CONFECTION",
+         "name": "CONFECTION",
+         "values": [
+          "KH"
+         ],
+         "properties": {}
+        },
+        {
+         "type": "Mark",
+         "identifier": "CONFECTION",
+         "name": "CONFECTION",
+         "values": [],
+         "properties": {}
+        }
+       ],
+       "demand": "DEMAND_REGULAR"
+      }
+     ],
+     "xmedia": [
+      {
+       "datatype": "xmedia",
+       "set": 2,
+       "type": "image",
+       "kind": "full",
+       "path": "/assets/public/c655/b3b4/ae244409a676/9e2c60f1f03f/08281401800-p",
+       "name": "08281401800-p",
+       "width": 2048,
+       "height": 3072,
+       "timestamp": "1792588827459",
+       "allowedScreens": [
+        "large",
+        "small"
+       ],
+       "gravity": "top",
+       "extraInfo": {
+        "originalName": "p",
+        "assetId": "c655b3b4ae244409a6769e2c60f1f03f",
+        "deliveryUrl": "https://static.zara.net/assets/public/c655/b3b4/ae244409a676/9e2c60f1f03f/08281401800-p/08281401800-p.jpg?ts=1792588827459",
+        "deliveryPath": "/assets/public/c655/b3b4/ae244409a676/9e2c60f1f03f/08281401800-p/08281401800-p.jpg?ts=1792588827459"
+       },
+       "url": "https://static.zara.net/assets/public/c655/b3b4/ae244409a676/9e2c60f1f03f/08281401800-p/08281401800-p.jpg?ts=1792588827459&w={width}",
+       "metaUrl": "https://static.zara.net/assets/public/c655/b3b4/ae244409a676/9e2c60f1f03f/meta.json?ts=1792588828588",
+       "order": 1
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

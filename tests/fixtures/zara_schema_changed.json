@@ -1,0 +1,16 @@
+{
+ "_fixture": {
+  "provenance": "synthetic",
+  "note": "Esquema desconocido para forzar schemaChanged"
+ },
+ "analyticsData": {
+  "pageType": "PRODUCT_DETAILS"
+ },
+ "product": {
+  "id": 2,
+  "name": "PRODUCTO ROTO",
+  "detail": {
+   "foo": "bar"
+  }
+ }
+}

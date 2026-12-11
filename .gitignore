@@ -1,0 +1,23 @@
+# Estado local (no se commitea; en Actions se persiste con caché)
+state.json
+state.json.corrupt-*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Entorno y secretos locales
+.env
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
+
+# Playwright: artefactos de depuración y caché local del navegador
+playwright-report/
+test-results/
+.playwright/
+.cache/ms-playwright/

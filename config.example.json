@@ -1,0 +1,36 @@
+{
+  "_help": "Plantilla de configuración de restock-telegram. Copia este archivo como config.json y edita los valores. Las claves que empiezan por '_' se ignoran: son comentarios porque JSON no admite comentarios.",
+  "_limitation": "Aviso: las peticiones con requests pueden recibir bm-verify aunque salgan de una IP doméstica. Prueba del 2026-12-09 desde un Mac: HTTP 200, 2.505 bytes, bm-verify en el cuerpo y sin viewPayload. La estrategia D usa Playwright headless (Chromium) con playwright-stealth como best-effort: puede resolver desafíos JavaScript básicos de Akamai, pero no un CAPTCHA real ni detección avanzada de bots. No hay garantía de comprobaciones.",
+  "_playwright_help": "playwright_enabled: activa la estrategia D (true por defecto). Si requests (A/B/C) no consigue una ficha válida (por ejemplo, por bm-verify), se abre Chromium headless con playwright-stealth para cargar la ficha y leer viewPayload. En GitHub Actions el workflow instala el navegador con 'python -m playwright install --with-deps chromium'; en local ejecuta 'python -m playwright install chromium'. No resuelve un CAPTCHA real: es best-effort.",
+  "_token_help": "Deja telegram_bot_token vacío en GitHub. El workflow inyecta el token desde el secreto TELEGRAM_BOT_TOKEN (Settings > Secrets and variables > Actions > New repository secret). En local puedes usar la variable de entorno TELEGRAM_BOT_TOKEN, que tiene prioridad sobre este campo. Nunca hagas commit de un token.",
+  "playwright_enabled": true,
+  "telegram_bot_token": "",
+  "_chat_ids_help": "Lista de chats que reciben avisos. Los IDs privados son positivos (por ejemplo 123456789); los de grupo son negativos (por ejemplo -1001234567890). Cada persona que quiera recibir mensajes privados debe abrir el bot y enviar /start. Ejemplo: [123456789, 987654321].",
+  "chat_ids": [],
+  "_timing_help": "request_timeout_seconds: tiempo máximo por petición HTTP. min_interval_seconds: pausa mínima entre peticiones a Zara para no disparar el anti-bot.",
+  "request_timeout_seconds": 20,
+  "min_interval_seconds": 2,
+  "_confirmations_help": "required_confirmations: número de comprobaciones consecutivas con stock antes de avisar (2 evita falsos positivos). cooldown_minutes: minutos mínimos entre avisos del mismo producto/talla (watch item), no por chat. error_notify_cooldown_minutes: minutos entre diagnósticos de error para no llenar el chat de spam.",
+  "required_confirmations": 2,
+  "cooldown_minutes": 30,
+  "error_notify_cooldown_minutes": 360,
+  "_first_seen_help": "notify_when_first_seen_in_stock: si es true, permite que la primera observación de stock (por ejemplo, un producto que ya estaba disponible al añadirlo) pueda avisar. NO salta required_confirmations: sigue necesitando las comprobaciones configuradas. Por defecto false.",
+  "notify_when_first_seen_in_stock": false,
+  "_products_help": "products: lista de productos. Campos: name (etiqueta libre para el aviso), url (URL exacta de la ficha del producto; acepta referencias p... y pT..., y rechaza URLs de categoría), size (talla exacta) o sizes (array de tallas), color (opcional, etiqueta exacta si hay varios colores), enabled (opcional; false para pausar). Usa size o sizes, no ambos.",
+  "products": [
+    {
+      "_comment": "Producto de ejemplo real. Cambia \"size\": \"M\" por tu talla exacta, tal y como aparece en la web (por ejemplo \"S\", \"L\", \"38\", \"EU 38\" o \"Única\").",
+      "name": "Cazadora relaxed fit efecto piel (ejemplo 1)",
+      "url": "https://www.zara.com/es/es/cazadora-relaxed-fit-efecto-piel-p08281401.html?v1=547126797&v2=2436823",
+      "size": "M",
+      "enabled": true
+    },
+    {
+      "_comment": "Segundo producto de ejemplo. Si el color es ambiguo, añade \"color\": \"<etiqueta exacta>\" (por ejemplo \"Negro\"). Para vigilar varias tallas, sustituye \"size\" por \"sizes\": [\"S\", \"M\", \"L\"].",
+      "name": "Cazadora relaxed fit efecto piel (ejemplo 2)",
+      "url": "https://www.zara.com/es/es/cazadora-relaxed-fit-efecto-piel-p08281402.html?v1=563359450&v2=2436823",
+      "size": "M",
+      "enabled": true
+    }
+  ]
+}

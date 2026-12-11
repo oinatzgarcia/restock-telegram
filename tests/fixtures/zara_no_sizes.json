@@ -1,0 +1,22 @@
+{
+ "_fixture": {
+  "provenance": "synthetic",
+  "note": "Forma hipotética: color sin tallas, no datos reales"
+ },
+ "analyticsData": {
+  "pageType": "PRODUCT_DETAILS"
+ },
+ "product": {
+  "id": 1,
+  "name": "PRODUCTO SIN TALLAS",
+  "detail": {
+   "colors": [
+    {
+     "id": "1",
+     "name": "Único",
+     "sizes": []
+    }
+   ]
+  }
+ }
+}

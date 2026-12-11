@@ -1,0 +1,77 @@
+name: Check Zara stock
+
+on:
+  # El schedule real vive en el repo público restock-telegram-trigger.
+  # Este repo privado solo acepta workflow_dispatch (manual o relay).
+  workflow_dispatch:
+
+concurrency:
+  group: restock-check
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  check:
+    name: Check stock
+    runs-on: ubuntu-latest
+    # 10 minutos siguen siendo suficientes: el navegador se cachea y, la
+    # primera vez, la descarga de Chromium añade alrededor de un minuto.
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      # El estado (state.json) NO se commitea al repositorio. Cada ejecución
+      # guarda una caché nueva con una clave única
+      # (restock-state-${{ github.run_id }}-${{ github.run_attempt }}) y restaura
+      # la más reciente con restore-keys: restock-state-. Se incluye run_attempt
+      # porque un rerun reutiliza el mismo run_id: sin él, la clave colisionaría
+      # y no se podría guardar el estado actualizado. Las cachés de Actions son
+      # inmutables: con una clave fija, la segunda ejecución tampoco podría guardar.
+      - name: Restore and save state cache
+        uses: actions/cache@v4
+        with:
+          path: state.json
+          key: restock-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            restock-state-
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      # Caché del navegador de Playwright (~/.cache/ms-playwright). La clave
+      # depende del sistema y de requirements.txt: al subir la versión de
+      # playwright se descarga la revisión de Chromium correspondiente.
+      # Nota: aunque la caché acierte, --with-deps sigue instalando las
+      # dependencias del sistema operativo (apt), porque no están en esta caché.
+      - name: Restore and save Playwright browser cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+
+      - name: Install Playwright Chromium
+        run: python -m playwright install --with-deps chromium
+
+      - name: Run stock checker
+        env:
+          # Los secretos se inyectan como variables de entorno. Nunca se
+          # escriben en config.json ni se imprimen en los logs.
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_IDS: ${{ secrets.TELEGRAM_CHAT_IDS }}
+        run: |
+          python check_stock.py --config config.json --state state.json --verbose

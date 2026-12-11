@@ -1,0 +1,227 @@
+{
+ "analyticsData": {
+  "pageType": "PRODUCT_BUNDLE_DETAILS",
+  "page": {
+   "currency": "EUR"
+  }
+ },
+ "clientAppConfig": {
+  "storeId": 10701,
+  "formatterConfig": {
+   "currency": "EUR"
+  }
+ },
+ "product": {
+  "id": 618977934,
+  "name": "LOOK",
+  "detail": {
+   "reference": "T9946345539-V2027",
+   "colors": [
+    {
+     "id": "539",
+     "productId": 618977934,
+     "name": "Lima flúor",
+     "reference": "T9946345539-V2027",
+     "price": 211185,
+     "pricing": null,
+     "sizes": [],
+     "xmedia": [
+      {
+       "datatype": "xmedia",
+       "set": 2,
+       "type": "image",
+       "kind": "full",
+       "path": "/assets/public/f4ff/6e56/3bbd4a97b0ef/b869f1fa9752/T9946345539-p",
+       "name": "T9946345539-p",
+       "width": 2400,
+       "height": 3600,
+       "timestamp": "1790750969745",
+       "allowedScreens": [
+        "small",
+        "large"
+       ],
+       "gravity": "top",
+       "extraInfo": {
+        "originalName": "p",
+        "assetId": "f4ff6e563bbd4a97b0efb869f1fa9752",
+        "deliveryUrl": "https://static.zara.net/assets/public/f4ff/6e56/3bbd4a97b0ef/b869f1fa9752/T9946345539-p/T9946345539-p.jpg?ts=1790750969745",
+        "deliveryPath": "/assets/public/f4ff/6e56/3bbd4a97b0ef/b869f1fa9752/T9946345539-p/T9946345539-p.jpg?ts=1790750969745"
+       },
+       "url": "https://static.zara.net/assets/public/f4ff/6e56/3bbd4a97b0ef/b869f1fa9752/T9946345539-p/T9946345539-p.jpg?ts=1790750969745&w={width}",
+       "metaUrl": "https://static.zara.net/assets/public/f4ff/6e56/3bbd4a97b0ef/b869f1fa9752/meta.json?ts=1790750969752",
+       "order": 1
+      }
+     ],
+     "bundleProducts": [
+      {
+       "id": 619010392,
+       "name": "FALDA TUL ASIMÉTRICA FLORES LIMITED EDITION",
+       "availability": "in_stock",
+       "detail": {
+        "colors": [
+         {
+          "id": "710",
+          "productId": 619016906,
+          "name": "Beige",
+          "reference": "C08513891710000-V2027",
+          "price": 24900,
+          "pricing": {
+           "price": {
+            "value": 24900,
+            "currency": {
+             "code": "EUR",
+             "exponent": -2
+            }
+           }
+          },
+          "sizes": [
+           {
+            "availability": "in_stock",
+            "equivalentSizeId": 101,
+            "id": 1,
+            "name": "XS",
+            "price": 24900,
+            "reference": "0851389171001-V2027",
+            "sku": 619010393,
+            "attributes": [
+             {
+              "type": "Mark",
+              "identifier": "CONFECTION",
+              "name": "CONFECTION",
+              "values": [],
+              "properties": {}
+             },
+             {
+              "type": "Valued",
+              "identifier": "CONFECTION",
+              "name": "CONFECTION",
+              "values": [
+               "MA"
+              ],
+              "properties": {}
+             }
+            ],
+            "demand": "DEMAND_REGULAR"
+           },
+           {
+            "availability": "in_stock",
+            "equivalentSizeId": 102,
+            "id": 2,
+            "name": "S",
+            "price": 24900,
+            "reference": "0851389171002-V2027",
+            "sku": 619010394,
+            "attributes": [
+             {
+              "type": "Mark",
+              "identifier": "CONFECTION",
+              "name": "CONFECTION",
+              "values": [],
+              "properties": {}
+             },
+             {
+              "type": "Valued",
+              "identifier": "CONFECTION",
+              "name": "CONFECTION",
+              "values": [
+               "MA"
+              ],
+              "properties": {}
+             }
+            ],
+            "demand": "DEMAND_REGULAR"
+           },
+           {
+            "availability": "in_stock",
+            "equivalentSizeId": 103,
+            "id": 3,
+            "name": "M",
+            "price": 24900,
+            "reference": "0851389171003-V2027",
+            "sku": 619010395,
+            "attributes": [
+             {
+              "type": "Mark",
+              "identifier": "CONFECTION",
+              "name": "CONFECTION",
+              "values": [],
+              "properties": {}
+             },
+             {
+              "type": "Valued",
+              "identifier": "CONFECTION",
+              "name": "CONFECTION",
+              "values": [
+               "MA"
+              ],
+              "properties": {}
+             }
+            ],
+            "demand": "DEMAND_REGULAR"
+           },
+           {
+            "availability": "in_stock",
+            "equivalentSizeId": 104,
+            "id": 4,
+            "name": "L",
+            "price": 24900,
+            "reference": "0851389171004-V2027",
+            "sku": 619010396,
+            "attributes": [
+             {
+              "type": "Mark",
+              "identifier": "CONFECTION",
+              "name": "CONFECTION",
+              "values": [],
+              "properties": {}
+             },
+             {
+              "type": "Valued",
+              "identifier": "CONFECTION",
+              "name": "CONFECTION",
+              "values": [
+               "MA"
+              ],
+              "properties": {}
+             }
+            ],
+            "demand": "DEMAND_REGULAR"
+           }
+          ],
+          "xmedia": [
+           {
+            "datatype": "xmedia",
+            "set": 2,
+            "type": "image",
+            "kind": "other",
+            "path": "/assets/public/fd7b/b9de/13b54730b324/d99590b2d6c5/08513891710-f1",
+            "name": "08513891710-f1",
+            "width": 2400,
+            "height": 3600,
+            "timestamp": "1790615128180",
+            "allowedScreens": [
+             "small",
+             "large"
+            ],
+            "gravity": "top",
+            "extraInfo": {
+             "originalName": "f1",
+             "assetId": "fd7bb9de13b54730b324d99590b2d6c5",
+             "deliveryUrl": "https://static.zara.net/assets/public/fd7b/b9de/13b54730b324/d99590b2d6c5/08513891710-f1/08513891710-f1.jpg?ts=1790615128180",
+             "deliveryPath": "/assets/public/fd7b/b9de/13b54730b324/d99590b2d6c5/08513891710-f1/08513891710-f1.jpg?ts=1790615128180"
+            },
+            "url": "https://static.zara.net/assets/public/fd7b/b9de/13b54730b324/d99590b2d6c5/08513891710-f1/08513891710-f1.jpg?ts=1790615128180&w={width}",
+            "metaUrl": "https://static.zara.net/assets/public/fd7b/b9de/13b54730b324/d99590b2d6c5/meta.json?ts=1790615129373",
+            "order": 1
+           }
+          ]
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
