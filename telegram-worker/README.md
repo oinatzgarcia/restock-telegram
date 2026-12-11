@@ -1,7 +1,7 @@
 # Telegram worker
 
-Cloudflare Worker que recibe mensajes de Telegram y añade productos a
-`config.json` del repo `oinatzgarcia/restock-telegram`.
+Cloudflare Worker que recibe mensajes de Telegram y añade, lista y borra
+productos en `config.json` del repo `oinatzgarcia/restock-telegram`.
 
 ## Flujo
 
@@ -11,7 +11,20 @@ Telegram -> Worker -> GitHub Contents API (config.json)
 ```
 
 El usuario envía `/add` o un link de Zara, el Worker pregunta la talla y guarda
-el producto. Después intenta lanzar el workflow del checker.
+el producto. También puede usar `/list` para ver los productos configurados y
+`/delete <número>` para borrar uno. Después de cada cambio intenta lanzar el
+workflow del checker.
+
+## Comandos
+
+- `/start` o `/help`: ayuda y estado inicial.
+- `/add` o envía un link: añade un producto; después pregunta la talla.
+- `/list` o `/products`: lista numerada con nombre, talla, color y código.
+- `/delete <número>` o `/remove <número>`: borra el producto indicado.
+- `/cancel`: cancela la conversación en curso.
+
+`/delete` borra la entrada completa del producto (todas sus tallas) y hace un
+commit en `config.json`.
 
 ## Secretos del Worker
 

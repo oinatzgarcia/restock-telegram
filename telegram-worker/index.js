@@ -1,6 +1,6 @@
 /**
- * Cloudflare Worker that receives Telegram updates and adds Zara products to
- * `config.json` in the restock repo.
+ * Cloudflare Worker that receives Telegram updates and adds, lists and removes
+ * Zara products in `config.json` of the restock repo.
  *
  * Required secrets:
  *   TELEGRAM_BOT_TOKEN       token from BotFather
@@ -77,29 +77,77 @@ async function handleUpdate(update, env) {
     .toLowerCase()
     .split("@")[0];
 
-  if (command === "/start" || command === "/help") {
+  if (command === "/start") {
     await putPending(env, chatId, { step: "url" });
-    await sendMessage(
-      env,
-      chatId,
-      "Pásame el link de la ficha de Zara y luego te pregunto la talla.\n\n" +
-        "También puedes enviar el link directamente.\n" +
-        "Usa /cancel para cancelar.",
-    );
+    await sendMessage(env, chatId, helpText(true));
+    return;
+  }
+
+  if (command === "/help") {
+    await sendMessage(env, chatId, helpText(false));
     return;
   }
 
   if (command === "/cancel") {
     await env.PENDING.delete(pendingKey(chatId));
-    await sendMessage(env, chatId, "Cancelado. No he añadido nada.");
+    await sendMessage(env, chatId, "Cancelado. No he cambiado nada.");
+    return;
+  }
+
+  if (["/list", "/products", "/lista"].includes(command)) {
+    const { data } = await getConfig(env);
+    const products = Array.isArray(data.products) ? data.products : [];
+    await sendMessage(env, chatId, formatProductList(products));
+    return;
+  }
+
+  if (["/delete", "/remove", "/borrar"].includes(command)) {
+    const index = parseProductIndex(commandArguments(rawText));
+    if (index == null) {
+      const { data } = await getConfig(env);
+      const products = Array.isArray(data.products) ? data.products : [];
+      await sendMessage(
+        env,
+        chatId,
+        "Indica el número del producto que quieres borrar.\n\n" +
+          formatProductList(products),
+      );
+      return;
+    }
+
+    const result = await deleteProduct(env, index);
+    if (result.status === "missing") {
+      const { data } = await getConfig(env);
+      const products = Array.isArray(data.products) ? data.products : [];
+      await sendMessage(
+        env,
+        chatId,
+        `No existe el producto número ${index}.\n\n` +
+          formatProductList(products),
+      );
+      return;
+    }
+
+    await env.PENDING.delete(pendingKey(chatId));
+    const remaining =
+      result.remaining === 0
+        ? "No queda ningún producto."
+        : result.remaining === 1
+          ? "Queda 1 producto."
+          : `Quedan ${result.remaining} productos.`;
+    await sendMessage(
+      env,
+      chatId,
+      `Borrado: ${formatProductLine(result.product, index)}.\n${remaining}\n` +
+        "Usa /list para ver los que quedan.",
+    );
     return;
   }
 
   const pending = await getPending(env, chatId);
 
   if (command === "/add") {
-    const rest = rawText.slice(rawText.indexOf(rawText.split(/\s+/)[0]) + rawText.split(/\s+/)[0].length).trim();
-    const url = normalizeZaraUrl(rest);
+    const url = normalizeZaraUrl(commandArguments(rawText));
     if (url) {
       await putPending(env, chatId, { step: "size", url });
       await sendMessage(env, chatId, "¿Qué talla quieres vigilar? (M, 38, Única...)");
@@ -229,6 +277,91 @@ function cleanSize(raw) {
   return value;
 }
 
+function commandArguments(rawText) {
+  const parts = String(rawText || "").trim().split(/\s+/);
+  return parts.slice(1).join(" ").trim();
+}
+
+function helpText(includeUrlPrompt) {
+  const lines = [
+    "Comandos:",
+    "/add o envía un link — añadir un producto",
+    "/list — ver los productos configurados",
+    "/delete <número> — borrar un producto",
+    "/cancel — cancelar",
+  ];
+  if (includeUrlPrompt) {
+    lines.push(
+      "",
+      "Pásame el link de la ficha de Zara y luego te pregunto la talla.",
+    );
+  }
+  return lines.join("\n");
+}
+
+function productSizes(product) {
+  if (!product || typeof product !== "object") return [];
+  let raw = [];
+  if (Array.isArray(product.sizes)) {
+    raw = product.sizes;
+  } else if (product.size != null) {
+    raw = [product.size];
+  }
+  return raw
+    .filter((item) => item != null)
+    .map((item) => String(item).trim())
+    .filter(Boolean);
+}
+
+function productCode(url) {
+  const match = String(url || "").match(/-p(T?\d{6,})\.html/i);
+  return match ? `p${match[1]}` : "";
+}
+
+function cleanDisplayText(value) {
+  return String(value == null ? "" : value)
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function formatProductList(products) {
+  if (!Array.isArray(products) || products.length === 0) {
+    return (
+      "No hay productos configurados.\n\n" +
+      "Usa /add o envía un link de Zara para añadir uno."
+    );
+  }
+
+  const heading =
+    products.length === 1
+      ? "Producto configurado:"
+      : `Productos configurados (${products.length}):`;
+  const lines = products.map((product, index) =>
+    formatProductLine(product, index + 1),
+  );
+  return `${heading}\n\n${lines.join("\n")}\n\nPara borrar uno: /delete <número>`;
+}
+
+function formatProductLine(product, index) {
+  const name = cleanDisplayText(product?.name) || deriveName(product?.url);
+  const sizes = productSizes(product);
+  const sizeText = sizes.length ? sizes.join(", ") : "sin talla";
+  const color = cleanDisplayText(product?.color);
+  const colorText = color ? ` — color ${color}` : "";
+  const paused = product?.enabled === false ? " (pausado)" : "";
+  const code = productCode(product?.url);
+  const codeText = code ? ` — ${code}` : "";
+  return `${index}. ${name} — talla ${sizeText}${colorText}${paused}${codeText}`;
+}
+
+function parseProductIndex(raw) {
+  const value = String(raw || "").trim();
+  if (!/^\d+$/.test(value)) return null;
+  const index = Number(value);
+  if (!Number.isSafeInteger(index) || index < 1) return null;
+  return index;
+}
+
 function deriveName(url) {
   try {
     const segment = new URL(url).pathname.split("/").filter(Boolean).pop() || "";
@@ -328,13 +461,8 @@ async function addProduct(env, url, size) {
     const exists = products.some((product) => {
       if (!product || typeof product !== "object") return false;
       if (product.url !== url) return false;
-      const sizes = Array.isArray(product.sizes)
-        ? product.sizes
-        : [product.size];
-      return sizes.some(
-        (item) =>
-          item != null &&
-          String(item).trim().toLowerCase() === size.toLowerCase(),
+      return productSizes(product).some(
+        (item) => item.toLowerCase() === size.toLowerCase(),
       );
     });
     if (exists) return "exists";
@@ -354,14 +482,51 @@ async function addProduct(env, url, size) {
         sha,
         `feat: add ${deriveName(url)} size ${size} from Telegram`,
       );
-      await dispatchWorkflow(env);
-      return "added";
     } catch (error) {
       if (error && error.message === "conflict" && attempt === 0) {
         continue;
       }
       throw error;
     }
+
+    await dispatchWorkflow(env).catch((error) => {
+      console.error("workflow_dispatch_error", error && error.message);
+    });
+    return "added";
+  }
+  throw new Error("config_conflict");
+}
+
+async function deleteProduct(env, index) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const { data, sha } = await getConfig(env);
+    const products = Array.isArray(data.products) ? data.products : [];
+    if (index < 1 || index > products.length) {
+      return { status: "missing" };
+    }
+
+    const [product] = products.splice(index - 1, 1);
+    data.products = products;
+    try {
+      await putConfig(
+        env,
+        data,
+        sha,
+        `chore: remove ${
+          cleanDisplayText(product?.name) || deriveName(product?.url)
+        } from Telegram`,
+      );
+    } catch (error) {
+      if (error && error.message === "conflict" && attempt === 0) {
+        continue;
+      }
+      throw error;
+    }
+
+    await dispatchWorkflow(env).catch((error) => {
+      console.error("workflow_dispatch_error", error && error.message);
+    });
+    return { status: "deleted", product, remaining: products.length };
   }
   throw new Error("config_conflict");
 }
@@ -371,21 +536,43 @@ async function sendMessage(env, chatId, message) {
     console.error("telegram_token_missing");
     return;
   }
-  const response = await fetch(
-    `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: message,
-        disable_web_page_preview: true,
-      }),
-    },
-  );
-  if (!response.ok) {
-    console.error("telegram_send_failed", response.status);
+
+  for (const chunk of splitMessage(message)) {
+    const response = await fetch(
+      `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: chunk,
+          disable_web_page_preview: true,
+        }),
+      },
+    );
+    if (!response.ok) {
+      console.error("telegram_send_failed", response.status);
+      return;
+    }
   }
+}
+
+function splitMessage(text, limit = 4000) {
+  const value = String(text == null ? "" : text);
+  if (value.length <= limit) return [value];
+
+  const chunks = [];
+  let remaining = value;
+  while (remaining.length > limit) {
+    let cut = remaining.lastIndexOf("\n", limit);
+    if (cut < Math.floor(limit / 2)) {
+      cut = limit;
+    }
+    chunks.push(remaining.slice(0, cut).trimEnd());
+    remaining = remaining.slice(cut).trimStart();
+  }
+  if (remaining) chunks.push(remaining);
+  return chunks;
 }
 
 function decodeBase64(value) {
