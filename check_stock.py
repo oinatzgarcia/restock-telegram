@@ -16,6 +16,7 @@ nunca hacen fallar el workflow completo.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 import math
@@ -429,6 +430,12 @@ def _mask_chat_id(chat_id: str) -> str:
     return f"…{text[-4:]}" if len(text) > 4 else "…"
 
 
+def _chat_state_id(chat_id: str) -> str:
+    """Hash estable para el estado; evita guardar el chat ID en caché."""
+
+    return hashlib.sha256(str(chat_id).encode("utf-8")).hexdigest()
+
+
 def configure_logging(verbose: bool = False) -> None:
     level = logging.DEBUG if verbose else logging.INFO
     logging.basicConfig(
@@ -783,7 +790,11 @@ def _deliver_restock(
         )
         return "partial"
 
-    missing = [chat_id for chat_id in current_chat_ids if chat_id not in notified_set]
+    missing = [
+        chat_id
+        for chat_id in current_chat_ids
+        if _chat_state_id(chat_id) not in notified_set
+    ]
     if not missing:
         entry["notification_pending"] = False
         entry["last_notified_at"] = _iso(now)
@@ -810,9 +821,10 @@ def _deliver_restock(
             )
 
         if ok:
-            if chat_id not in notified_set:
-                notified.append(chat_id)
-                notified_set.add(chat_id)
+            state_chat_id = _chat_state_id(chat_id)
+            if state_chat_id not in notified_set:
+                notified.append(state_chat_id)
+                notified_set.add(state_chat_id)
             entry["notified_chat_ids"] = notified
             logger.info(
                 "Aviso de restock entregado | %s | talla %s | chat %s",
@@ -831,7 +843,9 @@ def _deliver_restock(
                 detail or "error desconocido",
             )
 
-    if set(current_chat_ids).issubset(notified_set):
+    if {_chat_state_id(chat_id) for chat_id in current_chat_ids}.issubset(
+        notified_set
+    ):
         entry["notification_pending"] = False
         entry["last_notified_at"] = _iso(now)
         logger.info(
