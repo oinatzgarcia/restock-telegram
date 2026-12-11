@@ -19,13 +19,6 @@
   "_products_help": "products: lista de productos. Campos: name (etiqueta libre), url (URL exacta de la ficha del producto; acepta referencias p... y pT..., y rechaza URLs de categoría), size (talla exacta) o sizes (array), color (opcional, etiqueta exacta), enabled (opcional; false para pausar). Usa size o sizes, no ambos.",
   "products": [
     {
-      "_comment": "Producto de ejemplo real. Cambia \"size\": \"M\" por tu talla exacta, tal y como aparece en la web (por ejemplo \"S\", \"L\", \"38\", \"EU 38\" o \"Única\").",
-      "name": "Cazadora relaxed fit efecto piel (ejemplo 1)",
-      "url": "https://www.zara.com/es/es/cazadora-relaxed-fit-efecto-piel-p08281401.html?v1=547126797&v2=2436823",
-      "size": "M",
-      "enabled": true
-    },
-    {
       "_comment": "Segundo producto de ejemplo. Si el color es ambiguo, añade \"color\": \"<etiqueta exacta>\" (por ejemplo \"Negro\"). Para vigilar varias tallas, sustituye \"size\" por \"sizes\": [\"S\", \"M\", \"L\"].",
       "name": "Cazadora relaxed fit efecto piel (ejemplo 2)",
       "url": "https://www.zara.com/es/es/cazadora-relaxed-fit-efecto-piel-p08281402.html?v1=563359450&v2=2436823",
