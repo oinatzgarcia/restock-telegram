@@ -29,6 +29,12 @@
       "url": "https://www.zara.com/es/es/top-perkins-encaje-p01355471.html?v1=559586097",
       "size": "M",
       "enabled": true
+    },
+    {
+      "name": "Es",
+      "url": "https://www.asos.com/es/prd/211468528",
+      "size": "S",
+      "enabled": true
     }
   ]
 }
