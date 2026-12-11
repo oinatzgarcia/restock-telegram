@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprueba el stock de Zara y avisa por Telegram.
+"""Comprueba el stock de Zara y ASOS y avisa por Telegram.
 
 Flujo de una ejecución:
 
@@ -9,8 +9,8 @@ Flujo de una ejecución:
 4. Envía los avisos pendientes por chat, sin repetir los ya entregados.
 5. Guarda el estado de forma atómica después de cada objetivo.
 
-Los errores de Zara se registran y, como mucho, se notifican al primer chat;
-nunca hacen fallar el workflow completo.
+Los errores de Zara y ASOS se registran y, como mucho, se notifican al primer
+chat; nunca hacen fallar el workflow completo.
 """
 
 from __future__ import annotations
@@ -28,11 +28,13 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import requests
 from urllib3.util.retry import Retry
 from requests.adapters import HTTPAdapter
 
+import asos
 import state
 import zara
 
@@ -457,7 +459,7 @@ def configure_logging(verbose: bool = False) -> None:
 
 
 def build_session() -> requests.Session:
-    """Sesión HTTP para Zara con reintentos solo en GET.
+    """Sesión HTTP para Zara y ASOS con reintentos solo en GET.
 
     Los POST de Telegram se hacen fuera de esta sesión para no reintentarlos
     nunca: un reintento ciego podría duplicar mensajes.
@@ -496,16 +498,36 @@ def format_price(amount: Any, currency: Any) -> str | None:
     return f"{value:.2f} {code}".strip()
 
 
+def _retailer_for_url(url: str) -> str:
+    """Devuelve ``"ASOS"``, ``"Zara"`` o ``"la tienda"`` para una URL.
+
+    Reconoce ``asos.com`` y ``zara.com`` junto con sus subdominios. Nunca
+    lanza: una URL ausente, inválida o de otro host se trata como tienda
+    genérica.
+    """
+
+    try:
+        host = (urlsplit(str(url)).hostname or "").strip().lower().rstrip(".")
+    except (TypeError, ValueError):
+        return "la tienda"
+    if host == "asos.com" or host.endswith(".asos.com"):
+        return "ASOS"
+    if host == "zara.com" or host.endswith(".zara.com"):
+        return "Zara"
+    return "la tienda"
+
+
 def build_restock_message(
     name: str,
     size: str,
     color: str | None,
     price: str | None,
     url: str,
+    retailer: str = "Zara",
 ) -> str:
     return "\n".join(
         [
-            "🟢 Restock en Zara",
+            f"🟢 Restock en {retailer}",
             name,
             f"Talla: {size}",
             f"Color: {color or 'no especificado'}",
@@ -521,11 +543,13 @@ def build_error_message(
     size: str,
     error_text: str,
     blocked: bool = False,
+    retailer: str = "Zara",
 ) -> str:
     if blocked:
         return "\n".join(
             [
-                BLOCKED_NOTICE,
+                f"⚠️ {retailer} ha bloqueado la comprobación (CAPTCHA). "
+                "Reintentando en el próximo ciclo.",
                 f"Producto: {name}",
                 f"Talla: {size}",
                 f"Error: {error_text}",
@@ -553,8 +577,8 @@ def build_error_message(
         hint = "Añade 'color' con la etiqueta exacta de la ficha."
     elif "schema" in lower or "json" in lower:
         hint = (
-            "Zara cambió el formato o devolvió algo inesperado; revisa los "
-            "logs de la ejecución."
+            f"El formato ha cambiado o {retailer} devolvió algo inesperado; "
+            "revisa los logs de la ejecución."
         )
     else:
         hint = "Revisa la URL, la talla y el color en config.json."
@@ -760,6 +784,7 @@ def _deliver_restock(
         color=color,
         price=price,
         url=product.url,
+        retailer=_retailer_for_url(product.url),
     )
 
     raw_notified = entry.get("notified_chat_ids")
@@ -892,6 +917,7 @@ def _maybe_notify_error(
         size=product.size,
         error_text=error_text,
         blocked=blocked,
+        retailer=_retailer_for_url(product.url),
     )
 
     if not config.chat_ids:
@@ -942,7 +968,7 @@ def _maybe_notify_error(
 
 
 def _describe_error(exc: BaseException) -> str:
-    if isinstance(exc, zara.ZaraError):
+    if isinstance(exc, (zara.ZaraError, asos.AsosError)):
         kind = getattr(exc, "kind", None) or type(exc).__name__
         message = getattr(exc, "message", None) or str(exc)
         text = f"{kind}: {message}" if message else str(kind)
@@ -1123,8 +1149,10 @@ def _process_url_group(
         len(products),
     )
 
+    client = asos if _retailer_for_url(url) == "ASOS" else zara
+
     try:
-        reference = zara.parse_product_url(url)
+        reference = client.parse_product_url(url)
     except Exception as exc:  # noqa: BLE001 - un producto no debe tumbar el run
         error_text = _describe_error(exc)
         logger.error("[ERROR] URL no válida | %s | %s", url, error_text)
@@ -1146,7 +1174,7 @@ def _process_url_group(
         return
 
     try:
-        product_info = zara.fetch_product(
+        product_info = client.fetch_product(
             reference,
             session,
             timeout=config.request_timeout_seconds,
@@ -1160,7 +1188,7 @@ def _process_url_group(
         )
     except Exception as exc:  # noqa: BLE001 - un producto no debe tumbar el run
         error_text = _describe_error(exc)
-        blocked = isinstance(exc, zara.ZaraBlocked)
+        blocked = isinstance(exc, (zara.ZaraBlocked, asos.AsosBlocked))
         logger.error("[ERROR] No se pudo leer la ficha | %s | %s", url, error_text)
         logger.debug("Detalle del error de ficha", exc_info=True)
         for product in products:
@@ -1182,7 +1210,9 @@ def _process_url_group(
     for product in products:
         _, entry = _ensure_state_item(state_data, product)
         try:
-            result = zara.select_size(product_info, product.size, product.color)
+            result = client.select_size(
+                product_info, product.size, product.color
+            )
         except Exception as exc:  # noqa: BLE001 - un producto no debe tumbar el run
             error_text = _describe_error(exc)
             logger.debug(
@@ -1290,8 +1320,8 @@ def _close_browser(browser: Any | None) -> None:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Comprueba el stock de Zara y envía avisos de reposición por "
-            "Telegram."
+            "Comprueba el stock de Zara y ASOS y envía avisos de reposición "
+            "por Telegram."
         )
     )
     parser.add_argument(

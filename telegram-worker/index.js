@@ -1,6 +1,6 @@
 /**
  * Cloudflare Worker that receives Telegram updates and adds, lists and removes
- * Zara products in `config.json` of the restock repo.
+ * Zara and ASOS products in `config.json` of the restock repo.
  *
  * Required secrets:
  *   TELEGRAM_BOT_TOKEN       token from BotFather
@@ -147,36 +147,36 @@ async function handleUpdate(update, env) {
   const pending = await getPending(env, chatId);
 
   if (command === "/add") {
-    const url = normalizeZaraUrl(commandArguments(rawText));
+    const url = normalizeProductUrl(commandArguments(rawText));
     if (url) {
       await putPending(env, chatId, { step: "size", url });
-      await sendMessage(env, chatId, "¿Qué talla quieres vigilar? (M, 38, Única...)");
+      await sendMessage(env, chatId, "¿Qué talla quieres vigilar? (por ejemplo M, EU 38, One Size...)");
     } else {
       await putPending(env, chatId, { step: "url" });
-      await sendMessage(env, chatId, "Pásame el link de la ficha de Zara.");
+      await sendMessage(env, chatId, "Pásame el link de la ficha de Zara o ASOS.");
     }
     return;
   }
 
   if (pending?.step === "url") {
-    const url = normalizeZaraUrl(rawText);
+    const url = normalizeProductUrl(rawText);
     if (!url) {
       await sendMessage(
         env,
         chatId,
-        "Eso no parece una ficha de producto de Zara. Copia la URL completa de la ficha.",
+        "Eso no parece una ficha de producto de Zara o ASOS. Copia la URL completa de la ficha.",
       );
       return;
     }
     await putPending(env, chatId, { step: "size", url });
-    await sendMessage(env, chatId, "¿Qué talla quieres vigilar? (M, 38, Única...)");
+    await sendMessage(env, chatId, "¿Qué talla quieres vigilar? (por ejemplo M, EU 38, One Size...)");
     return;
   }
 
   if (pending?.step === "size" && pending.url) {
     const size = cleanSize(rawText);
     if (!size) {
-      await sendMessage(env, chatId, "Talla no válida. Escríbela tal como aparece en Zara.");
+      await sendMessage(env, chatId, "Talla no válida. Escríbela tal como aparece en la ficha.");
       return;
     }
 
@@ -199,17 +199,17 @@ async function handleUpdate(update, env) {
     return;
   }
 
-  const directUrl = normalizeZaraUrl(rawText);
+  const directUrl = normalizeProductUrl(rawText);
   if (directUrl) {
     await putPending(env, chatId, { step: "size", url: directUrl });
-    await sendMessage(env, chatId, "¿Qué talla quieres vigilar? (M, 38, Única...)");
+    await sendMessage(env, chatId, "¿Qué talla quieres vigilar? (por ejemplo M, EU 38, One Size...)");
     return;
   }
 
   await sendMessage(
     env,
     chatId,
-    "Envíame un link de producto de Zara o usa /add para empezar.",
+    "Envíame un link de producto de Zara o ASOS o usa /add para empezar.",
   );
 }
 
@@ -242,7 +242,15 @@ async function getPending(env, chatId) {
   }
 }
 
-function normalizeZaraUrl(raw) {
+function isZaraHost(host) {
+  return host === "zara.com" || host.endsWith(".zara.com");
+}
+
+function isAsosHost(host) {
+  return host === "asos.com" || host.endsWith(".asos.com");
+}
+
+function normalizeProductUrl(raw) {
   if (typeof raw !== "string") return null;
   const value = raw.trim();
   if (!value || value.length > MAX_TEXT_LENGTH) return null;
@@ -256,17 +264,30 @@ function normalizeZaraUrl(raw) {
 
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
   const host = parsed.hostname.toLowerCase();
-  if (host !== "zara.com" && !host.endsWith(".zara.com")) return null;
-  if (!/-p(T?)(\d{6,})\.html$/i.test(parsed.pathname)) return null;
 
-  const params = new URLSearchParams();
-  for (const key of ["v1", "v2"]) {
-    const item = parsed.searchParams.get(key);
-    if (item) params.set(key, item);
+  if (isZaraHost(host)) {
+    if (!/-p(T?)(\d{6,})\.html$/i.test(parsed.pathname)) return null;
+
+    const params = new URLSearchParams();
+    for (const key of ["v1", "v2"]) {
+      const item = parsed.searchParams.get(key);
+      if (item) params.set(key, item);
+    }
+    parsed.search = params.toString();
+    parsed.hash = "";
+    return parsed.toString();
   }
-  parsed.search = params.toString();
-  parsed.hash = "";
-  return parsed.toString();
+
+  if (isAsosHost(host)) {
+    const match = parsed.pathname.match(/\/prd\/(\d+)\/?$/i);
+    if (!match) return null;
+    parsed.pathname = `${parsed.pathname.slice(0, match.index)}/prd/${match[1]}`;
+    parsed.search = "";
+    parsed.hash = "";
+    return parsed.toString();
+  }
+
+  return null;
 }
 
 function cleanSize(raw) {
@@ -285,7 +306,7 @@ function commandArguments(rawText) {
 function helpText(includeUrlPrompt) {
   const lines = [
     "Comandos:",
-    "/add o envía un link — añadir un producto",
+    "/add o envía un link de la ficha de Zara o ASOS — añadir un producto",
     "/list — ver los productos configurados",
     "/delete <número> — borrar un producto",
     "/cancel — cancelar",
@@ -293,7 +314,7 @@ function helpText(includeUrlPrompt) {
   if (includeUrlPrompt) {
     lines.push(
       "",
-      "Pásame el link de la ficha de Zara y luego te pregunto la talla.",
+      "Pásame el link de la ficha de Zara o ASOS y luego te pregunto la talla.",
     );
   }
   return lines.join("\n");
@@ -314,7 +335,20 @@ function productSizes(product) {
 }
 
 function productCode(url) {
-  const match = String(url || "").match(/-p(T?\d{6,})\.html/i);
+  const value = String(url || "");
+  let parsed = null;
+  try {
+    parsed = new URL(value);
+  } catch {
+    // Keep the legacy Zara regex fallback below.
+  }
+
+  if (parsed && isAsosHost(parsed.hostname.toLowerCase())) {
+    const match = parsed.pathname.match(/\/prd\/(\d+)\/?$/i);
+    return match ? `ASOS ${match[1]}` : "";
+  }
+
+  const match = value.match(/-p(T?\d{6,})\.html/i);
   return match ? `p${match[1]}` : "";
 }
 
@@ -328,7 +362,7 @@ function formatProductList(products) {
   if (!Array.isArray(products) || products.length === 0) {
     return (
       "No hay productos configurados.\n\n" +
-      "Usa /add o envía un link de Zara para añadir uno."
+      "Usa /add o envía un link de Zara o ASOS para añadir uno."
     );
   }
 
@@ -364,7 +398,20 @@ function parseProductIndex(raw) {
 
 function deriveName(url) {
   try {
-    const segment = new URL(url).pathname.split("/").filter(Boolean).pop() || "";
+    const parsed = new URL(url);
+    const segments = parsed.pathname.split("/").filter(Boolean);
+
+    if (isAsosHost(parsed.hostname.toLowerCase())) {
+      const prdIndex = segments.findIndex(
+        (segment) => segment.toLowerCase() === "prd",
+      );
+      const slug = prdIndex > 0 ? segments[prdIndex - 1] : "";
+      const name = slug.replace(/-/g, " ").replace(/\s+/g, " ").trim();
+      if (!name) return "Producto ASOS";
+      return name.charAt(0).toUpperCase() + name.slice(1);
+    }
+
+    const segment = segments.pop() || "";
     const name = segment
       .replace(/-p(T?)\d{6,}\.html$/i, "")
       .replace(/-/g, " ")

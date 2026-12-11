@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import asos  # noqa: E402
 import check_stock  # noqa: E402
 import list_products  # noqa: E402
 import state  # noqa: E402
@@ -24,6 +25,9 @@ import zara  # noqa: E402
 URL = (
     "https://www.zara.com/es/es/cazadora-p08281401.html"
     "?v1=547126797&v2=2436823"
+)
+ASOS_URL = (
+    "https://www.asos.com/es/asos-design/camiseta-estampada/prd/123456789"
 )
 
 
@@ -289,6 +293,19 @@ class MessageTests(unittest.TestCase):
         ):
             self.assertIn(part, message)
 
+    def test_restock_message_uses_retailer(self):
+        message = check_stock.build_restock_message(
+            name="Camiseta",
+            size="M",
+            color="Negro",
+            price="19.99 EUR",
+            url=ASOS_URL,
+            retailer="ASOS",
+        )
+        self.assertEqual(message.splitlines()[0], "🟢 Restock en ASOS")
+        self.assertIn("Camiseta", message)
+        self.assertIn("Talla: M", message)
+
     def test_error_message_contains_error(self):
         message = check_stock.build_error_message(
             name="Cazadora",
@@ -323,6 +340,34 @@ class MessageTests(unittest.TestCase):
         for claim in ("🟢", "Restock en Zara", "in_stock", "En stock"):
             self.assertNotIn(claim, message)
 
+    def test_blocked_error_message_for_asos_uses_retailer(self):
+        message = check_stock.build_error_message(
+            name="Camiseta",
+            size="M",
+            error_text="blocked: captcha",
+            blocked=True,
+            retailer="ASOS",
+        )
+        self.assertEqual(
+            message.splitlines()[0],
+            "⚠️ ASOS ha bloqueado la comprobación (CAPTCHA). "
+            "Reintentando en el próximo ciclo.",
+        )
+        self.assertNotEqual(message.splitlines()[0], check_stock.BLOCKED_NOTICE)
+        self.assertIn("Producto: Camiseta", message)
+        self.assertIn("Talla: M", message)
+        self.assertIn("blocked: captcha", message)
+
+    def test_schema_hint_uses_retailer(self):
+        message = check_stock.build_error_message(
+            name="Camiseta",
+            size="M",
+            error_text="schema_changed: missing payload",
+            retailer="ASOS",
+        )
+        self.assertIn("ASOS", message)
+        self.assertNotIn("Zara", message)
+
     def test_redact_hides_token_and_bot_url(self):
         token = "123456:secret"
         text = (
@@ -337,6 +382,172 @@ class MessageTests(unittest.TestCase):
         self.assertEqual(check_stock.format_price(29.999, "EUR"), "30.00 EUR")
         self.assertEqual(check_stock.format_price(None, "EUR"), None)
         self.assertEqual(check_stock.format_price(float("nan"), "EUR"), None)
+
+
+class RetailerForUrlTests(unittest.TestCase):
+    def test_detects_asos_and_subdomains(self):
+        self.assertEqual(check_stock._retailer_for_url(ASOS_URL), "ASOS")
+        self.assertEqual(
+            check_stock._retailer_for_url("https://www.asos.com/prd/1"),
+            "ASOS",
+        )
+        self.assertEqual(
+            check_stock._retailer_for_url("https://ASOS.COM/prd/1"), "ASOS"
+        )
+
+    def test_detects_zara_and_subdomains(self):
+        self.assertEqual(check_stock._retailer_for_url(URL), "Zara")
+        self.assertEqual(
+            check_stock._retailer_for_url("https://zara.com/es/x"), "Zara"
+        )
+
+    def test_unknown_or_invalid_url_never_raises(self):
+        for value in (
+            "",
+            "no es una url",
+            "https://[broken",
+            "https://example.com/x",
+            "https://notasos.com/x",
+        ):
+            self.assertEqual(
+                check_stock._retailer_for_url(value), "la tienda"
+            )
+
+
+class AsosIntegrationTests(unittest.TestCase):
+    def test_process_url_group_uses_asos_client_for_asos_url(self):
+        product = check_stock.ProductConfig(
+            name="Camiseta", url=ASOS_URL, size="M", color=None
+        )
+        config = _app_config(products=[product], required_confirmations=1)
+        reference = object()
+        product_info = object()
+        session = object()
+        browser = object()
+        result = SimpleNamespace(
+            status="out_of_stock",
+            color_name="Negro",
+            product_name="Camiseta",
+            price_amount=19.99,
+            price_currency="EUR",
+        )
+
+        with tempfile.TemporaryDirectory() as raw_directory:
+            state_path = Path(raw_directory) / "state.json"
+            state_data = state.new_state()
+
+            with patch.object(
+                check_stock.asos, "parse_product_url", return_value=reference
+            ) as asos_parse, patch.object(
+                check_stock.asos, "fetch_product", return_value=product_info
+            ) as asos_fetch, patch.object(
+                check_stock.asos, "select_size", return_value=result
+            ) as asos_select, patch.object(
+                check_stock.zara,
+                "parse_product_url",
+                side_effect=AssertionError("Zara no debe usarse"),
+            ), patch.object(
+                check_stock.zara,
+                "fetch_product",
+                side_effect=AssertionError("Zara no debe usarse"),
+            ), patch.object(
+                check_stock.zara,
+                "select_size",
+                side_effect=AssertionError("Zara no debe usarse"),
+            ):
+                check_stock._process_url_group(
+                    config,
+                    state_data,
+                    state_path,
+                    ASOS_URL,
+                    [product],
+                    session=session,
+                    dry_run=False,
+                    stats=check_stock.RunStats(),
+                    browser=browser,
+                )
+
+            loaded = state.load_state(state_path)
+
+        asos_parse.assert_called_once_with(ASOS_URL)
+        self.assertIs(asos_fetch.call_args.args[0], reference)
+        self.assertIs(asos_fetch.call_args.args[1], session)
+        self.assertEqual(asos_fetch.call_args.kwargs["timeout"], 20.0)
+        self.assertEqual(asos_fetch.call_args.kwargs["min_interval"], 0.0)
+        self.assertIs(asos_fetch.call_args.kwargs["browser"], browser)
+        asos_select.assert_called_once_with(product_info, "M", None)
+
+        saved = loaded["items"][state.state_key(ASOS_URL, "M", None)]
+        self.assertEqual(saved["last_check_status"], "out_of_stock")
+        self.assertEqual(saved["status"], "out_of_stock")
+        self.assertEqual(saved["last_price"], "19.99 EUR")
+
+    def test_asos_blocked_fetch_marks_blocked_and_keeps_status(self):
+        product = check_stock.ProductConfig(
+            name="Camiseta", url=ASOS_URL, size="M", color=None
+        )
+        config = _app_config(products=[product])
+
+        with tempfile.TemporaryDirectory() as raw_directory:
+            state_path = Path(raw_directory) / "state.json"
+            state_data = state.new_state()
+            _, entry = check_stock._ensure_state_item(state_data, product)
+            entry["status"] = "out_of_stock"
+            state.save_state(state_path, state_data)
+
+            with patch.object(
+                check_stock.asos,
+                "parse_product_url",
+                return_value=object(),
+            ), patch.object(
+                check_stock.asos,
+                "fetch_product",
+                side_effect=asos.AsosBlocked("captcha"),
+            ):
+                check_stock._process_url_group(
+                    config,
+                    state_data,
+                    state_path,
+                    ASOS_URL,
+                    [product],
+                    session=object(),
+                    dry_run=False,
+                    stats=check_stock.RunStats(),
+                    browser=None,
+                )
+
+            loaded = state.load_state(state_path)
+
+        saved = loaded["items"][state.state_key(ASOS_URL, "M", None)]
+        self.assertEqual(saved["last_check_status"], "blocked")
+        self.assertEqual(saved["status"], "out_of_stock")
+        self.assertIn("blocked", saved["last_error"])
+
+    def test_deliver_restock_uses_asos_retailer(self):
+        product = check_stock.ProductConfig(
+            name="Camiseta", url=ASOS_URL, size="M", color=None
+        )
+        config = _app_config(chat_ids=["123"])
+        entry = {
+            "name": "Camiseta",
+            "resolved_color": None,
+            "last_price": "19.99 EUR",
+            "notified_chat_ids": [],
+        }
+        now = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
+
+        with patch.object(
+            check_stock,
+            "send_telegram_message",
+            return_value=(True, None),
+        ) as send:
+            outcome = check_stock._deliver_restock(
+                config, entry, product, now, False
+            )
+
+        self.assertEqual(outcome, "complete")
+        message = send.call_args.args[2]
+        self.assertEqual(message.splitlines()[0], "🟢 Restock en ASOS")
 
 
 class ErrorNotificationTests(unittest.TestCase):

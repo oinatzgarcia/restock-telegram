@@ -1,7 +1,8 @@
 # Telegram worker
 
 Cloudflare Worker que recibe mensajes de Telegram y añade, lista y borra
-productos en `config.json` del repo `oinatzgarcia/restock-telegram`.
+productos de Zara y ASOS en `config.json` del repo
+`oinatzgarcia/restock-telegram`.
 
 ## Flujo
 
@@ -10,15 +11,28 @@ Telegram -> Worker -> GitHub Contents API (config.json)
                   -> workflow_dispatch (check.yml)
 ```
 
-El usuario envía `/add` o un link de Zara, el Worker pregunta la talla y guarda
-el producto. También puede usar `/list` para ver los productos configurados y
-`/delete <número>` para borrar uno. Después de cada cambio intenta lanzar el
-workflow del checker.
+El usuario envía `/add` o un link de la ficha de Zara o ASOS, el Worker
+pregunta la talla y guarda el producto. También puede usar `/list` para ver los
+productos configurados y `/delete <número>` para borrar uno. Después de cada
+cambio intenta lanzar el workflow del checker.
+
+El Worker solo normaliza la URL y la añade a `config.json`. Los productos de
+ASOS se renderizan con Playwright en el checker; el Worker no scrapea la ficha.
+
+## URLs admitidas
+
+- Zara: `https://www.zara.com/es/es/vestido-plisado-p01234567.html?v1=123456`
+- ASOS: `https://www.asos.com/es/asos-design/vestido-corto-naranja-escotado-y-estructurado-con-estampado-abstracto-de-asos-design/prd/208158185`
+
+En ASOS, la tienda de la URL (`es`, `us`, `uk`...) determina el país, la moneda
+y las etiquetas de talla. Usa la talla exacta que muestra ASOS (por ejemplo
+`EU 38`, `UK 8`, `US 4`, `M`, `One Size`).
 
 ## Comandos
 
 - `/start` o `/help`: ayuda y estado inicial.
-- `/add` o envía un link: añade un producto; después pregunta la talla.
+- `/add` o envía un link de Zara o ASOS: añade un producto; después pregunta la
+  talla.
 - `/list` o `/products`: lista numerada con nombre, talla, color y código.
 - `/delete <número>` o `/remove <número>`: borra el producto indicado.
 - `/cancel`: cancela la conversación en curso.
@@ -73,6 +87,6 @@ curl -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
 
 - Solo atiende a los IDs de `ALLOWED_CHAT_IDS`.
 - Verifica la cabecera `X-Telegram-Bot-Api-Secret-Token`.
-- Valida que la URL sea de `zara.com` y de una ficha de producto.
+- Valida que la URL sea de `zara.com` o `asos.com` y de una ficha de producto.
 - El token de GitHub solo necesita Contents y Actions sobre este repo.
 - El estado temporal de la conversación se guarda en KV con TTL de 10 minutos.
