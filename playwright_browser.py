@@ -154,6 +154,103 @@ class PlaywrightBrowser:
         zara.detect_block(status, html)
         return html
 
+    def evaluate(
+        self,
+        url: str,
+        expression: str,
+        *,
+        wait_for: str | None = None,
+        timeout_seconds: float | None = None,
+    ) -> Any:
+        """Load ``url`` and return the result of a JavaScript ``expression``.
+
+        This is the generic escape hatch used by non-Zara clients (for
+        example Bershka) that need values from a page's JavaScript runtime.
+        It uses the same lock, context, user agent and stealth setup as
+        :meth:`fetch_html`.
+
+        ``wait_for`` is an optional JavaScript predicate for
+        ``page.wait_for_function``. A timeout while waiting is ignored: the
+        expression is still evaluated so the caller can classify a block or
+        a 404 page from the returned title/body. Navigation failures raise
+        :class:`zara.ZaraBrowserUnavailable` / :class:`zara.ZaraBlocked` /
+        :class:`zara.ZaraBrowserError` exactly like :meth:`fetch_html`.
+        """
+
+        if not isinstance(url, str) or not url.strip():
+            raise zara.ZaraBrowserError(
+                "The browser was asked to evaluate an empty URL.",
+                kind="browser_error",
+            )
+        if not isinstance(expression, str) or not expression.strip():
+            raise zara.ZaraBrowserError(
+                "The browser was asked to evaluate an empty expression.",
+                kind="browser_error",
+            )
+
+        if timeout_seconds is None:
+            navigation_timeout_ms = self._timeout_ms
+        else:
+            try:
+                seconds = float(timeout_seconds)
+            except (TypeError, ValueError) as exc:
+                raise zara.ZaraBrowserError(
+                    "The browser evaluation timeout is not a number: "
+                    f"{timeout_seconds!r}",
+                    kind="browser_error",
+                ) from exc
+            if seconds <= 0:
+                raise zara.ZaraBrowserError(
+                    "The browser evaluation timeout must be greater than "
+                    "zero.",
+                    kind="browser_error",
+                )
+            navigation_timeout_ms = max(1, int(seconds * 1000))
+
+        with self._lock:
+            self._ensure_started()
+            context = self._context
+            if context is None:
+                raise zara.ZaraBrowserError(
+                    "The Playwright browser is not available.",
+                    kind="browser_error",
+                )
+
+            page: Any | None = None
+            try:
+                page = context.new_page()
+                page.goto(
+                    url,
+                    wait_until="domcontentloaded",
+                    timeout=navigation_timeout_ms,
+                )
+                if wait_for:
+                    try:
+                        page.wait_for_function(
+                            wait_for,
+                            timeout=min(
+                                _PAYLOAD_WAIT_MS, navigation_timeout_ms
+                            ),
+                        )
+                    except Exception:
+                        # A 404/blocked page never gets the payload. Let the
+                        # caller inspect title/body instead of failing here.
+                        pass
+                page.wait_for_timeout(
+                    random.randint(_MIN_JITTER_MS, _MAX_JITTER_MS)
+                )
+                result = page.evaluate(expression)
+            except Exception as exc:
+                raise self._navigation_error(url, exc) from exc
+            finally:
+                if page is not None:
+                    try:
+                        page.close()
+                    except Exception:
+                        pass
+
+        return result
+
     def close(self) -> None:
         """Close the browser and Playwright; safe to call more than once."""
 

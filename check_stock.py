@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprueba el stock de Zara y ASOS y avisa por Telegram.
+"""Comprueba el stock de Zara, ASOS y Bershka y avisa por Telegram.
 
 Flujo de una ejecución:
 
@@ -9,8 +9,8 @@ Flujo de una ejecución:
 4. Envía los avisos pendientes por chat, sin repetir los ya entregados.
 5. Guarda el estado de forma atómica después de cada objetivo.
 
-Los errores de Zara y ASOS se registran y, como mucho, se notifican al primer
-chat; nunca hacen fallar el workflow completo.
+Los errores de Zara, ASOS y Bershka se registran y, como mucho, se notifican
+al primer chat; nunca hacen fallar el workflow completo.
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ from urllib3.util.retry import Retry
 from requests.adapters import HTTPAdapter
 
 import asos
+import bershka
 import state
 import zara
 
@@ -459,7 +460,7 @@ def configure_logging(verbose: bool = False) -> None:
 
 
 def build_session() -> requests.Session:
-    """Sesión HTTP para Zara y ASOS con reintentos solo en GET.
+    """Sesión HTTP para Zara, ASOS y Bershka con reintentos solo en GET.
 
     Los POST de Telegram se hacen fuera de esta sesión para no reintentarlos
     nunca: un reintento ciego podría duplicar mensajes.
@@ -499,11 +500,11 @@ def format_price(amount: Any, currency: Any) -> str | None:
 
 
 def _retailer_for_url(url: str) -> str:
-    """Devuelve ``"ASOS"``, ``"Zara"`` o ``"la tienda"`` para una URL.
+    """Devuelve ``"ASOS"``, ``"Bershka"``, ``"Zara"`` o ``"la tienda"``.
 
-    Reconoce ``asos.com`` y ``zara.com`` junto con sus subdominios. Nunca
-    lanza: una URL ausente, inválida o de otro host se trata como tienda
-    genérica.
+    Reconoce ``asos.com``, ``bershka.com`` y ``zara.com`` junto con sus
+    subdominios. Nunca lanza: una URL ausente, inválida o de otro host se
+    trata como tienda genérica.
     """
 
     try:
@@ -512,9 +513,26 @@ def _retailer_for_url(url: str) -> str:
         return "la tienda"
     if host == "asos.com" or host.endswith(".asos.com"):
         return "ASOS"
+    if host == "bershka.com" or host.endswith(".bershka.com"):
+        return "Bershka"
     if host == "zara.com" or host.endswith(".zara.com"):
         return "Zara"
     return "la tienda"
+
+
+def _client_for_url(url: str) -> Any:
+    """Devuelve el módulo cliente (``asos``, ``bershka`` o ``zara``).
+
+    Una URL de otro host se trata como Zara, igual que antes de añadir
+    Bershka: ``parse_product_url`` será quien rechace la URL.
+    """
+
+    retailer = _retailer_for_url(url)
+    if retailer == "ASOS":
+        return asos
+    if retailer == "Bershka":
+        return bershka
+    return zara
 
 
 def build_restock_message(
@@ -968,7 +986,9 @@ def _maybe_notify_error(
 
 
 def _describe_error(exc: BaseException) -> str:
-    if isinstance(exc, (zara.ZaraError, asos.AsosError)):
+    if isinstance(
+        exc, (zara.ZaraError, asos.AsosError, bershka.BershkaError)
+    ):
         kind = getattr(exc, "kind", None) or type(exc).__name__
         message = getattr(exc, "message", None) or str(exc)
         text = f"{kind}: {message}" if message else str(kind)
@@ -1149,7 +1169,7 @@ def _process_url_group(
         len(products),
     )
 
-    client = asos if _retailer_for_url(url) == "ASOS" else zara
+    client = _client_for_url(url)
 
     try:
         reference = client.parse_product_url(url)
@@ -1188,7 +1208,9 @@ def _process_url_group(
         )
     except Exception as exc:  # noqa: BLE001 - un producto no debe tumbar el run
         error_text = _describe_error(exc)
-        blocked = isinstance(exc, (zara.ZaraBlocked, asos.AsosBlocked))
+        blocked = isinstance(
+            exc, (zara.ZaraBlocked, asos.AsosBlocked, bershka.BershkaBlocked)
+        )
         logger.error("[ERROR] No se pudo leer la ficha | %s | %s", url, error_text)
         logger.debug("Detalle del error de ficha", exc_info=True)
         for product in products:
@@ -1320,8 +1342,8 @@ def _close_browser(browser: Any | None) -> None:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Comprueba el stock de Zara y ASOS y envía avisos de reposición "
-            "por Telegram."
+            "Comprueba el stock de Zara, ASOS y Bershka y envía avisos de "
+            "reposición por Telegram."
         )
     )
     parser.add_argument(

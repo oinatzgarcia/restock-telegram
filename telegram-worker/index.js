@@ -1,6 +1,6 @@
 /**
  * Cloudflare Worker that receives Telegram updates and adds, lists and removes
- * Zara and ASOS products in `config.json` of the restock repo.
+ * Zara, ASOS and Bershka products in `config.json` of the restock repo.
  *
  * Required secrets:
  *   TELEGRAM_BOT_TOKEN       token from BotFather
@@ -153,7 +153,7 @@ async function handleUpdate(update, env) {
       await sendMessage(env, chatId, "¿Qué talla quieres vigilar? (por ejemplo M, EU 38, One Size...)");
     } else {
       await putPending(env, chatId, { step: "url" });
-      await sendMessage(env, chatId, "Pásame el link de la ficha de Zara o ASOS.");
+      await sendMessage(env, chatId, "Pásame el link de la ficha de Zara, ASOS o Bershka.");
     }
     return;
   }
@@ -164,7 +164,7 @@ async function handleUpdate(update, env) {
       await sendMessage(
         env,
         chatId,
-        "Eso no parece una ficha de producto de Zara o ASOS. Copia la URL completa de la ficha.",
+        "Eso no parece una ficha de producto de Zara, ASOS o Bershka. Copia la URL completa de la ficha.",
       );
       return;
     }
@@ -209,7 +209,7 @@ async function handleUpdate(update, env) {
   await sendMessage(
     env,
     chatId,
-    "Envíame un link de producto de Zara o ASOS o usa /add para empezar.",
+    "Envíame un link de producto de Zara, ASOS o Bershka o usa /add para empezar.",
   );
 }
 
@@ -250,6 +250,19 @@ function isAsosHost(host) {
   return host === "asos.com" || host.endsWith(".asos.com");
 }
 
+function isBershkaHost(host) {
+  return host === "bershka.com" || host.endsWith(".bershka.com");
+}
+
+function isBershkaProductPath(pathname) {
+  return /-(?:c\d+p|l)\d+(?:\.html)?$/i.test(String(pathname || ""));
+}
+
+function bershkaProductCode(pathname) {
+  const match = String(pathname || "").match(/-((?:c\d+p|l)\d+)(?:\.html)?$/i);
+  return match ? match[1].toLowerCase() : "";
+}
+
 function normalizeProductUrl(raw) {
   if (typeof raw !== "string") return null;
   const value = raw.trim();
@@ -287,6 +300,18 @@ function normalizeProductUrl(raw) {
     return parsed.toString();
   }
 
+  if (isBershkaHost(host)) {
+    if (!isBershkaProductPath(parsed.pathname)) return null;
+
+    const colorId = parsed.searchParams.get("colorId");
+    parsed.search = "";
+    if (colorId && /^\d+$/.test(colorId)) {
+      parsed.searchParams.set("colorId", colorId);
+    }
+    parsed.hash = "";
+    return parsed.toString();
+  }
+
   return null;
 }
 
@@ -306,7 +331,7 @@ function commandArguments(rawText) {
 function helpText(includeUrlPrompt) {
   const lines = [
     "Comandos:",
-    "/add o envía un link de la ficha de Zara o ASOS — añadir un producto",
+    "/add o envía un link de la ficha de Zara, ASOS o Bershka — añadir un producto",
     "/list — ver los productos configurados",
     "/delete <número> — borrar un producto",
     "/cancel — cancelar",
@@ -314,7 +339,7 @@ function helpText(includeUrlPrompt) {
   if (includeUrlPrompt) {
     lines.push(
       "",
-      "Pásame el link de la ficha de Zara o ASOS y luego te pregunto la talla.",
+      "Pásame el link de la ficha de Zara, ASOS o Bershka y luego te pregunto la talla.",
     );
   }
   return lines.join("\n");
@@ -348,6 +373,10 @@ function productCode(url) {
     return match ? `ASOS ${match[1]}` : "";
   }
 
+  if (parsed && isBershkaHost(parsed.hostname.toLowerCase())) {
+    return bershkaProductCode(parsed.pathname);
+  }
+
   const match = value.match(/-p(T?\d{6,})\.html/i);
   return match ? `p${match[1]}` : "";
 }
@@ -362,7 +391,7 @@ function formatProductList(products) {
   if (!Array.isArray(products) || products.length === 0) {
     return (
       "No hay productos configurados.\n\n" +
-      "Usa /add o envía un link de Zara o ASOS para añadir uno."
+      "Usa /add o envía un link de Zara, ASOS o Bershka para añadir uno."
     );
   }
 
@@ -409,6 +438,17 @@ function deriveName(url) {
       const name = slug.replace(/-/g, " ").replace(/\s+/g, " ").trim();
       if (!name) return "Producto ASOS";
       return name.charAt(0).toUpperCase() + name.slice(1);
+    }
+
+    if (isBershkaHost(parsed.hostname.toLowerCase())) {
+      const segment = segments.pop() || "";
+      const slug = segment
+        .replace(/-(?:c\d+p|l)\d+(?:\.html)?$/i, "")
+        .replace(/-/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!slug) return "Producto Bershka";
+      return slug.charAt(0).toUpperCase() + slug.slice(1);
     }
 
     const segment = segments.pop() || "";

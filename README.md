@@ -1,8 +1,8 @@
 # restock-telegram
 
-Avisos de reposición de tallas de Zara y ASOS por Telegram, ejecutados desde GitHub Actions.
+Avisos de reposición de tallas de Zara, ASOS y Bershka por Telegram, ejecutados desde GitHub Actions.
 
-Este proyecto **no es oficial de Zara ni de ASOS**. Consulta páginas públicas de producto y envía mensajes mediante tu propio bot de Telegram. Úsalo de forma personal y razonable.
+Este proyecto **no es oficial de Zara, ASOS ni Bershka**. Consulta páginas públicas de producto y envía mensajes mediante tu propio bot de Telegram. Úsalo de forma personal y razonable.
 
 ---
 
@@ -10,11 +10,12 @@ Este proyecto **no es oficial de Zara ni de ASOS**. Consulta páginas públicas 
 
 **No hay garantía de que las comprobaciones funcionen, ni desde GitHub Actions ni en local.**
 
-- Los runners de GitHub comparten rangos de IP conocidos. Akamai (la protección de Zara) puede responder con un desafío `bm-verify`, un `403` o una página intermedia en lugar de la ficha del producto.
+- Los runners de GitHub comparten rangos de IP conocidos. Akamai (la protección de Zara y Bershka) puede responder con un desafío `bm-verify`, un `403` o una página intermedia en lugar de la ficha del producto.
 - **Prueba real (2026-12-09):** desde un Mac con IP doméstica, una petición con `requests` a una ficha de Zara devolvió **HTTP 200, 2.505 bytes**, con `bm-verify` en el cuerpo y **sin `viewPayload`**. Un `200` no significa que se haya leído el producto: puede ser una página de desafío.
-- Las estrategias A/B/C usan `requests` y pueden recibir ese bloqueo. La **estrategia D** abre un **Chromium headless con Playwright + playwright-stealth**, deja que el navegador ejecute el JavaScript de Akamai y vuelve a leer `window.zara.viewPayload` de la página ya cargada.
+- Las estrategias A/B/C usan `requests` y pueden recibir ese bloqueo. La **estrategia D** abre un **Chromium headless con Playwright + playwright-stealth**, deja que el navegador ejecute el JavaScript de Akamai y vuelve a leer el payload de la página ya cargada (`window.zara.viewPayload` en Zara; estado Nuxt/Pinia en Bershka).
 - **ASOS no funciona con `requests`**: las peticiones HTTP directas reciben `403` o timeout. Sus fichas se comprueban con el navegador (Playwright/Chromium), así que `playwright_enabled` debe seguir en `true`.
-- La estrategia D es **best-effort**: puede superar desafíos JavaScript básicos, pero **no resuelve un CAPTCHA real ni detección avanzada de bots**. Si Zara pide una verificación interactiva, la comprobación queda bloqueada y se avisa por Telegram.
+- **Bershka tampoco funciona con `requests`**: las peticiones directas reciben `403`/Akamai. La ficha se carga con Playwright/Chromium y se lee del estado Nuxt/Pinia (`window.__NUXT__.pinia.productDetail.currentProduct`), no del HTML plano. `playwright_enabled` debe seguir en `true`.
+- La estrategia D es **best-effort**: puede superar desafíos JavaScript básicos, pero **no resuelve un CAPTCHA real ni detección avanzada de bots**. Si una tienda pide una verificación interactiva, la comprobación queda bloqueada y se avisa por Telegram.
 - El script detecta el bloqueo, guarda `last_check_status="blocked"` y envía un diagnóstico al primer chat configurado. El estado de stock ya confirmado se conserva; no se inventa ni se pierde. El proceso sale con 0 para que un error de producto no marque el workflow como fallido.
 - **Ejecutar en local no garantiza nada:** la prueba anterior era precisamente desde una IP doméstica. Playwright amplía las opciones, pero un **self-hosted runner** o una IP distinta tampoco eliminan el riesgo de CAPTCHA o bloqueo.
 
@@ -25,7 +26,7 @@ En resumen: esto es un aviso best-effort, no un monitor garantizado en tiempo re
 ## Qué hace
 
 1. Lee `config.json`.
-2. Comprueba cada producto y talla habilitados en la ficha pública de Zara o ASOS, con un intervalo mínimo entre peticiones. En Zara intenta primero `requests` (A/B/C); si no consigue una ficha válida (por ejemplo, por un bloqueo de Akamai) y `playwright_enabled` es `true`, prueba la estrategia D con un Chromium headless. En ASOS las peticiones directas reciben `403` o timeout, así que se usa el navegador.
+2. Comprueba cada producto y talla habilitados en la ficha pública de Zara, ASOS o Bershka, con un intervalo mínimo entre peticiones. En Zara intenta primero `requests` (A/B/C); si no consigue una ficha válida (por ejemplo, por un bloqueo de Akamai) y `playwright_enabled` es `true`, prueba la estrategia D con un Chromium headless. En ASOS las peticiones directas reciben `403` o timeout, y en Bershka `403`/Akamai, así que se usa el navegador; en Bershka la ficha se lee del estado Nuxt/Pinia, no del HTML plano.
 3. Exige varias comprobaciones consecutivas con stock (`required_confirmations`, por defecto 2) antes de avisar.
 4. Envía un mensaje de Telegram a cada `chat_id`, de forma idempotente: el cooldown es por producto/talla (watch item) y los envíos pendientes se guardan por chat.
 5. Guarda el estado en `state.json`. En GitHub Actions ese archivo se conserva mediante la caché, nunca se commitea.
@@ -39,28 +40,29 @@ En resumen: esto es un aviso best-effort, no un monitor garantizado en tiempo re
   (productos, chats, │  orquesta el chequeo │
    tiempos)          └──────┬────────┬──────┘
                             │        │
-                   ┌────────▼──┐  ┌──▼──────────┐
-                   │ zara.py / │  │  state.py   │
-                   │  asos.py  │  │ state.json  │
-                   └──┬─────┬──┘  └──┬──────────┘
-                      │     │        │
-        A/B/C (Zara): │     │        ▼
-        requests ─────┘     │   state.json local /
-        (www.zara.com)      │   caché de GitHub Actions
-                            │ D: Zara si A/B/C fallan;
-                            │    ASOS siempre
-                   ┌────────▼─────────────┐
-                   │ playwright_browser.py│
-                   │ Chromium headless +  │
-                   │ playwright-stealth   │
-                   └──────────┬───────────┘
-                              ▼
-                 www.zara.com / www.asos.com
+                   ┌────────▼───┐  ┌─▼───────────┐
+                   │ zara.py /  │  │  state.py   │
+                   │ asos.py /  │  │ state.json  │
+                   │bershka.py  │  └──┬──────────┘
+                   └──┬──────┬──┘     │
+                      │      │        ▼
+        A/B/C (Zara): │      │   state.json local /
+        requests ─────┘      │   caché de GitHub Actions
+        (www.zara.com)       │ D: Zara si A/B/C fallan;
+                             │    ASOS y Bershka siempre
+                    ┌────────▼─────────────┐
+                    │ playwright_browser.py│
+                    │ Chromium headless +  │
+                    │ playwright-stealth   │
+                    └──────────┬───────────┘
+                               ▼
+      www.zara.com / www.asos.com / www.bershka.com
 ```
 
 - `zara.py`: descarga y parsea fichas de Zara. Las estrategias A/B/C usan `requests`; la D delega en el navegador cuando A/B/C no consiguen una ficha válida.
 - `asos.py`: descarga y parsea fichas de ASOS. Las peticiones directas reciben `403` o timeout, así que usa el navegador (estrategia D).
-- `playwright_browser.py`: abre Chromium headless con `playwright-stealth`, espera a que cargue la ficha y devuelve el HTML renderizado para que el cliente de cada tienda lo parsee (`viewPayload` en Zara).
+- `bershka.py`: descarga y parsea fichas de Bershka. También requiere el navegador (`403`/Akamai con peticiones directas) y lee el estado Nuxt/Pinia (`window.__NUXT__.pinia.productDetail.currentProduct`).
+- `playwright_browser.py`: abre Chromium headless con `playwright-stealth`, espera a que cargue la ficha y devuelve el HTML renderizado para que el cliente de cada tienda lo parsee (`viewPayload` en Zara, estado Nuxt/Pinia en Bershka).
 - `state.py`: lee y escribe el estado (confirmaciones, cooldowns, pendientes y `last_check_status`).
 - `check_stock.py`: CLI principal y ciclo de vida del navegador; `playwright_enabled` controla si se intenta la estrategia D.
 - `list_products.py`: muestra la configuración y el estado, sin red.
@@ -76,7 +78,7 @@ En resumen: esto es un aviso best-effort, no un monitor garantizado en tiempo re
   - **Ubuntu / GitHub Actions:** `python -m playwright install --with-deps chromium` (instala también las librerías del sistema).
 - Una cuenta de GitHub.
 - Telegram instalado.
-- Una o más URLs de producto de Zara o ASOS y la etiqueta exacta de la talla.
+- Una o más URLs de producto de Zara, ASOS o Bershka y la etiqueta exacta de la talla.
 
 La primera instalación del navegador descarga Chromium (alrededor de 170 MB comprimidos; más en disco) y puede tardar uno o dos minutos según la conexión. Tiempo estimado de puesta en marcha: unos 10-15 minutos.
 
@@ -206,8 +208,8 @@ El script acepta una lista JSON o IDs separados por comas. Si el secreto existe,
 En GitHub, abre `config.json` > icono del lápiz (**Edit this file**) y cambia como mínimo:
 
 - `chat_ids`: déjalo como `[]`; los IDs van en el secreto `TELEGRAM_CHAT_IDS`.
-- `products`: tus productos y tallas (Zara y ASOS en la misma lista).
-- `playwright_enabled`: déjalo en `true`. Es necesario para ASOS (que no funciona con `requests`) y para que Zara intente la estrategia D cuando `requests` falla. Si lo pones en `false`, solo se usarán `requests` y los productos ASOS fallarán.
+- `products`: tus productos y tallas (Zara, ASOS y Bershka en la misma lista).
+- `playwright_enabled`: déjalo en `true`. Es necesario para ASOS y Bershka (que no funcionan con `requests`) y para que Zara intente la estrategia D cuando `requests` falla. Si lo pones en `false`, solo se usarán `requests` y los productos ASOS y Bershka fallarán.
 
 Deja `telegram_bot_token` como `""`. El token llega por el secreto.
 
@@ -224,12 +226,12 @@ python3 -m json.tool config.json
 | `telegram_bot_token` | string | `""` | Token del bot. En GitHub debe quedarse vacío; se usa el secreto. |
 | `chat_ids` | array | `[]` | Déjalo vacío en GitHub; los IDs van en el secreto `TELEGRAM_CHAT_IDS`. Privados positivos; grupos negativos. |
 | `request_timeout_seconds` | int | `20` | Timeout de cada petición HTTP. |
-| `min_interval_seconds` | number | `2` | Pausa mínima entre peticiones a Zara y ASOS. |
+| `min_interval_seconds` | number | `2` | Pausa mínima entre peticiones a Zara, ASOS y Bershka. |
 | `required_confirmations` | int | `2` | Comprobaciones consecutivas con stock antes de avisar. |
 | `cooldown_minutes` | int | `30` | Minutos mínimos entre avisos del mismo producto/talla (watch item). No es por chat. |
 | `error_notify_cooldown_minutes` | int | `360` | Minutos entre diagnósticos de error. |
 | `notify_when_first_seen_in_stock` | bool | `false` | Permite que la primera observación de stock (producto ya disponible al añadirlo) pueda avisar. **No salta las confirmaciones.** |
-| `playwright_enabled` | bool | `true` | Activa la estrategia D: si `requests` (A/B/C) no consigue una ficha válida de Zara (por ejemplo, por `bm-verify`), intenta cargarla con Chromium headless + stealth. ASOS requiere esta estrategia porque sus peticiones directas reciben `403` o timeout. No resuelve CAPTCHAs reales; es best-effort. |
+| `playwright_enabled` | bool | `true` | Activa la estrategia D: si `requests` (A/B/C) no consigue una ficha válida de Zara (por ejemplo, por `bm-verify`), intenta cargarla con Chromium headless + stealth. ASOS y Bershka requieren esta estrategia porque sus peticiones directas reciben `403`/Akamai o timeout. No resuelve CAPTCHAs reales; es best-effort. |
 | `products` | array | `[]` | Lista de productos a vigilar. |
 
 Las claves que empiezan por `_` (por ejemplo `_help` o `_comment`) se ignoran: son comentarios, porque JSON no admite comentarios reales.
@@ -238,7 +240,7 @@ Las claves que empiezan por `_` (por ejemplo `_help` o `_comment`) se ignoran: s
 
 ## 6. Añadir productos y tallas
 
-Cada producto es un objeto dentro de `products`. Puedes mezclar productos de Zara y ASOS en la misma lista; el checker elige el cliente según la URL:
+Cada producto es un objeto dentro de `products`. Puedes mezclar productos de Zara, ASOS y Bershka en la misma lista; el checker elige el cliente según la URL:
 
 ```json
 {
@@ -260,7 +262,7 @@ La referencia puede ser `p` + dígitos (por ejemplo `p08281401`) o `pT` + dígit
 
 ### Talla
 
-`size` debe coincidir **exactamente** con la etiqueta visible del selector de tallas de la tienda. En Zara: `XS`, `S`, `M`, `L`, `XL`, `36`, `38`, `EU 38`, `Única`, etc. En ASOS: `EU 38`, `UK 8`, `US 4`, `M`, `One Size`, etc. (la tienda de la URL manda; ver [Productos de ASOS](#productos-de-asos)). Si no coincide, el log mostrará `size_not_found`.
+`size` debe coincidir **exactamente** con la etiqueta visible del selector de tallas de la tienda. En Zara: `XS`, `S`, `M`, `L`, `XL`, `36`, `38`, `EU 38`, `Única`, etc. En ASOS: `EU 38`, `UK 8`, `US 4`, `M`, `One Size`, etc. (la tienda de la URL manda; ver [Productos de ASOS](#productos-de-asos)). En Bershka: `XS`, `S`, `M`, `L`, `XL`, `XXS`, etc., tal y como los muestra la ficha (ver [Productos de Bershka](#productos-de-bershka)). Si no coincide, el log mostrará `size_not_found`.
 
 Puedes vigilar varias tallas del mismo producto con `sizes` en lugar de `size`:
 
@@ -288,7 +290,7 @@ Si la ficha tiene varios colores y la URL no basta para distinguirlos, añade la
 }
 ```
 
-En Zara, si lo omites, se intenta usar el `v1` de la URL (el color de la ficha); si no hay `v1` y la ficha tiene varios colores, fallará con `ambiguous_color`. En ASOS, si hay varios colores y no indicas `color`, también fallará con `ambiguous_color` y te dirá los colores disponibles. En ambos casos, añade `color` para resolverlo.
+En Zara, si lo omites, se intenta usar el `v1` de la URL (el color de la ficha); si no hay `v1` y la ficha tiene varios colores, fallará con `ambiguous_color`. En ASOS, si hay varios colores y no indicas `color`, también fallará con `ambiguous_color` y te dirá los colores disponibles. En Bershka, el color se elige con `colorId` numérico en la query de la URL (por ejemplo, `?colorId=...`) y ese parámetro se conserva; también puedes usar `color` con el nombre o ID visible. Si no indicas ninguno, se usa el color seleccionado por la ficha y, si hay varios sin selección, fallará con `ambiguous_color`. En Zara y ASOS, añade `color` para resolver la ambigüedad.
 
 ### Productos de ASOS
 
@@ -313,7 +315,31 @@ Ejemplo mínimo:
 }
 ```
 
-Puedes mezclar productos Zara y ASOS en `products`; para vigilar varias tallas usa `sizes` igual que en Zara.
+### Productos de Bershka
+
+Bershka se comprueba con Playwright/Chromium: las peticiones HTTP directas reciben `403`/Akamai. Deja `playwright_enabled` en `true`; en GitHub Actions el workflow ya instala Chromium. La ficha no se parsea como HTML plano: se lee del estado Nuxt/Pinia (`window.__NUXT__.pinia.productDetail.currentProduct`) una vez que el navegador ha cargado la página.
+
+Formatos de URL aceptados:
+
+- **Moderna (`c<dígitos>p`):** `https://www.bershka.com/es/<slug>-c<dígitos>p<id>.html`. El segmento de variante puede ser `c0p`, `c1p`, `c1010553064p`, etc.; por ejemplo `https://www.bershka.com/es/sudadera-capucha-doble-manga-efecto-lavado-c0p233392780.html`.
+- **Legacy/look (`l`):** `https://www.bershka.com/es/<slug>-l<id>`. El checker sigue el `301` y resuelve la URL moderna (`c<dígitos>p`) equivalente; el `colorId` de la query se conserva.
+
+Para elegir un color, añade `colorId` numérico a la query de la URL (por ejemplo, `...c0p233392780.html?colorId=...`). El Worker de Telegram conserva la URL con `colorId`. También puedes usar `color` con el nombre o ID visible. Si no indicas ninguno, se usa el color seleccionado por la ficha; si hay varios y ninguno queda seleccionado, fallará con `ambiguous_color`.
+
+La talla debe ser exactamente la etiqueta que muestra Bershka: `XS`, `S`, `M`, `L`, `XL`, `XXS`, etc. No la traduzcas ni la conviertas.
+
+Ejemplo mínimo:
+
+```json
+{
+  "name": "Sudadera capucha doble manga efecto lavado",
+  "url": "https://www.bershka.com/es/sudadera-capucha-doble-manga-efecto-lavado-c0p233392780.html",
+  "size": "M",
+  "enabled": true
+}
+```
+
+Puedes mezclar Zara, ASOS y Bershka en `products`; para vigilar varias tallas usa `sizes` igual que en Zara.
 
 ### Varios productos y pausas
 
@@ -370,7 +396,7 @@ ignorarlo o borrarlo. cron-job.org llama directamente al workflow de este repo.
   gratuitos; el límite de 2.000 minutos/mes aplica solo a repos privados.
 - Cada ejecución instala Chromium y las dependencias del sistema; no reduzcas
   el intervalo sin motivo.
-- Que el workflow esté en verde no significa que Zara o ASOS hayan respondido:
+- Que el workflow esté en verde no significa que Zara, ASOS o Bershka hayan respondido:
   los bloqueos controlados también terminan con éxito.
 
 ---
@@ -394,7 +420,7 @@ INFO Resumen | objetivos=2 | comprobados=2 | errores=0 | avisos_completos=1 | av
 
 Qué significan:
 
-- `INFO Ficha leída ... estrategia d`: la ficha se obtuvo con Chromium (estrategia D); `a`, `b` o `c` indican que bastó `requests`.
+- `INFO Ficha leída ... estrategia d`: la ficha se obtuvo con Chromium (estrategia D); `a`, `b` o `c` indican que bastó `requests`. En Bershka siempre se usa el navegador y la ficha se lee del estado Nuxt/Pinia (`window.__NUXT__.pinia.productDetail.currentProduct`).
 - `INFO [STOCK]`: observación normal de una talla. `pendiente 1/2` indica que falta otra comprobación con el mismo estado; `sin cambios` indica que ya estaba confirmado y no hay aviso nuevo.
 - `INFO Aviso de restock entregado`: el mensaje llegó a ese chat.
 - `INFO Resumen`: recuento final de la ejecución (objetivos, comprobaciones, errores y avisos).
@@ -433,7 +459,7 @@ Si `python3 --version` es anterior a 3.11, instala Python 3.11 o superior y usa 
 Comandos:
 
 ```bash
-# Ensayo con red real: hace peticiones a Zara o ASOS (requests y, si hace falta,
+# Ensayo con red real: hace peticiones a Zara, ASOS o Bershka (requests y, si hace falta,
 # Chromium headless), pero NO envía a Telegram ni escribe state.json.
 python check_stock.py --dry-run --verbose
 
@@ -448,7 +474,7 @@ python check_stock.py --help
 python check_stock.py --version
 ```
 
-`--dry-run` **sí hace peticiones reales a Zara o ASOS**: sirve para comprobar si las estrategias A/B/C y la D leen la ficha en tu red. Lo que no hace es enviar mensajes a Telegram ni escribir `state.json`; los avisos que se enviarían se muestran por stdout. Por eso puedes ejecutarlo sin token y sin `chat_ids`. Si no quieres tocar la red, usa `list_products.py`.
+`--dry-run` **sí hace peticiones reales a Zara, ASOS o Bershka**: sirve para comprobar si las estrategias A/B/C y la D leen la ficha en tu red. Lo que no hace es enviar mensajes a Telegram ni escribir `state.json`; los avisos que se enviarían se muestran por stdout. Por eso puedes ejecutarlo sin token y sin `chat_ids`. Si no quieres tocar la red, usa `list_products.py`.
 
 También puedes elegir otros archivos:
 
@@ -457,7 +483,7 @@ python check_stock.py --config config.json --state state.json --verbose
 python list_products.py --config config.json --state state.json
 ```
 
-El `state.json` local está ignorado por git. Si quieres empezar de cero y no hay ninguna ejecución en marcha, borra ese archivo (perderás confirmaciones y cooldowns). Para desactivar la estrategia D en local, pon `"playwright_enabled": false` en `config.json`; así solo se usan las estrategias `requests` y los productos ASOS fallarán, porque necesitan navegador.
+El `state.json` local está ignorado por git. Si quieres empezar de cero y no hay ninguna ejecución en marcha, borra ese archivo (perderás confirmaciones y cooldowns). Para desactivar la estrategia D en local, pon `"playwright_enabled": false` en `config.json`; así solo se usan las estrategias `requests` y los productos ASOS y Bershka fallarán, porque necesitan navegador.
 
 ---
 
@@ -485,14 +511,15 @@ El `state.json` local está ignorado por git. Si quieres empezar de cero y no ha
 | El log dice que falta el token | No existe el secreto o el nombre no coincide | Settings > Secrets and variables > Actions > New repository secret, nombre `TELEGRAM_BOT_TOKEN` |
 | El log dice que no hay `chat_ids` | Falta el secreto `TELEGRAM_CHAT_IDS` y `config.json` tiene `"chat_ids": []` | Crea el secreto `TELEGRAM_CHAT_IDS` con los IDs del paso 2 |
 | `chat not found` | Esa persona no envió `/start` a tu bot, el ID es incorrecto o el bot no está en el grupo | Abre tu bot y pulsa Start; copia el ID con `@userinfobot`; añade el bot al grupo |
-| `size_not_found` | La etiqueta de talla no coincide exactamente (en ASOS debe ser la de la tienda de la URL: `EU 38`, `UK 8`, `US 4`...), o el color filtra de más | Copia la etiqueta exacta de la ficha; si hay varios colores, añade o corrige `color`; prueba sin `color` |
+| `size_not_found` | La etiqueta de talla no coincide exactamente (en ASOS debe ser la de la tienda de la URL: `EU 38`, `UK 8`, `US 4`...; en Bershka, `XS`, `S`, `M`, `L`, `XL`...), o el color filtra de más | Copia la etiqueta exacta de la ficha; si hay varios colores, añade o corrige `color` (o `colorId` en Bershka); prueba sin `color` |
 | `bm-verify`, `403`, `blocked` o página de challenge en Zara | Akamai bloquea también la estrategia D, o Playwright no llegó a cargar la ficha | No hay fix garantizado: la prueba del 2026-12-09 recibió `bm-verify` incluso desde una IP doméstica. Comprueba que el navegador está instalado y que `playwright_enabled` es `true`; si aun así hay CAPTCHA real, espera al siguiente ciclo o baja la frecuencia. Un self-hosted runner no lo garantiza |
 | ASOS da `403`, timeout o no carga la ficha | ASOS necesita Playwright/Chromium y no funciona solo con `requests` | Deja `playwright_enabled: true` e instala Chromium (`python -m playwright install chromium`; en Actions lo hace el workflow); revisa que el paso **Install Playwright Chromium** haya funcionado |
+| Bershka da `403`, `blocked` o no carga la ficha | Bershka necesita Playwright/Chromium: las peticiones directas reciben `403`/Akamai | Deja `playwright_enabled: true` e instala Chromium; revisa el paso **Install Playwright Chromium**. Si la página carga pero no aparece `window.__NUXT__.pinia.productDetail.currentProduct`, el estado Nuxt/Pinia puede haber cambiado y el parser necesita actualizarse |
 | Playwright dice que falta el navegador (`Executable doesn't exist`) | Chromium no está instalado en ese entorno | En local: `python -m playwright install chromium`. En Ubuntu: `python -m playwright install --with-deps chromium`. En Actions, revisa el paso **Install Playwright Chromium** |
 | Error de Playwright por timeout al cargar la ficha | La página tarda más de lo normal, el runner está cargado o Akamai mantiene el desafío | El navegador usa un timeout propio (45 s); `request_timeout_seconds` solo afecta a `requests`. Revisa los logs con `--verbose` y vuelve a probar; la primera ejecución tras instalar Chromium es más lenta |
 | El runner de GitHub es detectado o bloqueado aunque D esté activo | Akamai detecta IP de centro de datos, automatización o pide CAPTCHA real | Es el límite del proyecto: D es best-effort y no resuelve CAPTCHAs. No hay una configuración que lo garantice; valora ejecución local o un runner propio, sabiendo que tampoco es infalible |
 | `libnss3`, `libatk` u otra librería ausente en Linux | Faltan dependencias del sistema para Chromium | Ejecuta `python -m playwright install --with-deps chromium` (en Actions ya se hace) |
-| Error de parseo o “schema” | Zara o ASOS cambiaron el HTML/JSON | Revisa el log con `--verbose`, actualiza el parser; puede dejar de funcionar sin aviso |
+| Error de parseo o “schema” | Zara, ASOS o Bershka cambiaron el HTML/JSON (en Bershka, el estado Nuxt/Pinia) | Revisa el log con `--verbose`, actualiza el parser; puede dejar de funcionar sin aviso |
 | Avisos duplicados | Se perdió la caché/el estado | Es poco frecuente; revisa el estado y el cooldown |
 | No avisa aunque hay stock | Faltan confirmaciones (hacen falta 2 ejecuciones), está en cooldown, el producto tiene `enabled: false`, la talla/color no coincide, o el producto ya estaba en stock al añadirlo y `notify_when_first_seen_in_stock` es `false` | Espera otra ejecución, revisa `config.json` y los logs; activa el flag si quieres que la primera observación también avise (tras las confirmaciones) |
 | El workflow no se ejecuta a la hora exacta | Los crons de GitHub se retrasan | Es normal; espera o lanza **Run workflow** |
@@ -509,16 +536,16 @@ El `state.json` local está ignorado por git. Si quieres empezar de cero y no ha
 - El token vive solo en el secreto `TELEGRAM_BOT_TOKEN`. No lo escribas en `config.json`, README, issues ni logs.
 - GitHub enmascara los secretos en los logs, pero no confíes solo en eso: no imprimas el token.
 - Si el token se filtra, BotFather > `/revoke` > genera uno nuevo y actualiza el secreto.
-- El proyecto no reutiliza cookies de tu navegador, no inicia sesión en Zara ni ASOS, no accede a datos privados y no envía telemetría. La estrategia D usa un Chromium headless con un perfil efímero, separado de tu navegador personal.
-- Solo se cargan páginas/endpoints públicos de producto de Zara y ASOS y se llama a la API de Telegram con tu token. La primera instalación descarga el navegador Chromium desde el CDN de Playwright; no se ejecuta ningún binario que no venga de esas dependencias.
+- El proyecto no reutiliza cookies de tu navegador, no inicia sesión en Zara, ASOS ni Bershka, no accede a datos privados y no envía telemetría. La estrategia D usa un Chromium headless con un perfil efímero, separado de tu navegador personal.
+- Solo se cargan páginas/endpoints públicos de producto de Zara, ASOS y Bershka y se llama a la API de Telegram con tu token. La primera instalación descarga el navegador Chromium desde el CDN de Playwright; no se ejecuta ningún binario que no venga de esas dependencias.
 - Los logs de Actions de un repo público son visibles. El bot enmascara los chat IDs en los logs (`…6789`) y nunca imprime tokens.
-- Respeta los términos de uso de Zara y ASOS y no satures sus servidores. El intervalo por defecto es de 2 segundos; la estrategia D añade una carga de página completa, así que no reduzcas ese intervalo sin motivo.
+- Respeta los términos de uso de Zara, ASOS y Bershka y no satures sus servidores. El intervalo por defecto es de 2 segundos; la estrategia D añade una carga de página completa, así que no reduzcas ese intervalo sin motivo.
 
 ---
 
 ## 14. Tests
 
-Los tests usan fixtures y dobles: no deberían hacer red ni abrir un navegador real. Además de la suite de `requests`/parseo de Zara, hay tests para ASOS (URLs, parseo de la ficha, tallas/colores y errores del navegador), para el bloqueo (`blocked`, `bm-verify`) y para la estrategia D/Playwright, incluido el diagnóstico de Telegram.
+Los tests usan fixtures y dobles: no deberían hacer red ni abrir un navegador real. Además de la suite de `requests`/parseo de Zara, hay tests para ASOS (URLs, parseo de la ficha, tallas/colores y errores del navegador), para Bershka (URLs `c<dígitos>p`/`l`, resolución del `301`, estado Nuxt/Pinia y tallas), para el bloqueo (`blocked`, `bm-verify`) y para la estrategia D/Playwright, incluido el diagnóstico de Telegram.
 
 ```bash
 python -m unittest discover -s tests -t . -v
@@ -539,6 +566,7 @@ restock-telegram/
 │   └── test_*.py              # tests con fixtures/dobles, sin red
 ├── zara.py                    # cliente de Zara: A/B/C (requests) + D
 ├── asos.py                    # cliente de ASOS: Playwright/Chromium
+├── bershka.py                 # cliente de Bershka: Playwright/Chromium + Nuxt/Pinia
 ├── playwright_browser.py      # estrategia D: Chromium headless + stealth
 ├── check_stock.py             # CLI principal y ciclo de vida del navegador
 ├── state.py                   # estado persistente
@@ -569,11 +597,12 @@ La implementación se apoya en lo aprendido en la investigación F1 sobre la web
 - Hay datos señuelo o inconsistentes (decoy detection): no basta con buscar la primera aparición de “in stock”; el cliente valida la estructura y el contexto.
 - El manejo de Akamai es explícito: se detectan desafíos/bloqueos y se emite un diagnóstico en lugar de interpretar la página como “sin stock”.
 - La estrategia D se añadió tras verificar que un navegador real (Playwright + stealth) podía cargar una ficha y leer `viewPayload` donde `requests` recibía `bm-verify`. Sigue siendo best-effort: no resuelve CAPTCHAs reales ni detección avanzada.
-- **No existe un endpoint público de disponibilidad**: la disponibilidad se deduce de la ficha. Por eso el proyecto es frágil ante cambios de Zara o ASOS y no puede prometer comprobaciones perfectas.
+- **No existe un endpoint público de disponibilidad**: la disponibilidad se deduce de la ficha. Por eso el proyecto es frágil ante cambios de Zara, ASOS o Bershka y no puede prometer comprobaciones perfectas.
 - El soporte de ASOS es posterior y reutiliza el mismo ciclo de confirmaciones, cooldown y estado. ASOS se lee con Playwright/Chromium porque las peticiones directas reciben `403` o timeout; la tienda de la URL (`es`, `us`, `uk`...) determina país, moneda y etiquetas de talla.
+- El soporte de Bershka es posterior y reutiliza el mismo ciclo. También necesita Playwright/Chromium por el `403`/Akamai de las peticiones directas, pero no se parsea HTML plano: se lee el estado Nuxt/Pinia (`window.__NUXT__.pinia.productDetail.currentProduct`). Las URLs `l` se resuelven por el `301` a la URL moderna (`c<dígitos>p`) y `colorId` selecciona el color.
 
 ---
 
 ## Aviso final
 
-Este software se ofrece tal cual, sin garantías. Zara o ASOS pueden cambiar su web, Akamai puede bloquear las peticiones a Zara (también en local y también con Playwright), ASOS puede fallar si el navegador no carga la ficha y Telegram puede limitar el envío de mensajes. La estrategia D mejora las probabilidades, pero no garantiza las comprobaciones ni resuelve un CAPTCHA real. Úsalo bajo tu responsabilidad y solo para fines personales.
+Este software se ofrece tal cual, sin garantías. Zara, ASOS o Bershka pueden cambiar su web, Akamai puede bloquear las peticiones a Zara o Bershka (también en local y también con Playwright), ASOS y Bershka pueden fallar si el navegador no carga la ficha y Telegram puede limitar el envío de mensajes. La estrategia D mejora las probabilidades, pero no garantiza las comprobaciones ni resuelve un CAPTCHA real. **Bershka depende del navegador**: sin Playwright/Chromium (o con `playwright_enabled: false`) no se puede comprobar. Úsalo bajo tu responsabilidad y solo para fines personales.

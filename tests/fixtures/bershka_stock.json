@@ -1,0 +1,249 @@
+{
+  "id": 226926747,
+  "type": "BundleBean",
+  "state": "visible",
+  "name": "Jersey punto jacquard print",
+  "nameEn": "Jacquard knit jumper",
+  "backSoon": "1",
+  "isBuyable": true,
+  "mainColorid": "800",
+  "productUrl": "jersey-punto-jacquard-print-l02697693",
+  "bundleColors": [
+    {
+      "id": 447,
+      "name": "Azul"
+    },
+    {
+      "id": 800,
+      "name": "Negro"
+    },
+    {
+      "id": 806,
+      "name": "Piedra"
+    }
+  ],
+  "detail": {
+    "reference": "02697693-I2026",
+    "displayReference": "2697/693"
+  },
+  "bundleProductSummaries": [
+    {
+      "id": 226922698,
+      "type": "ProductBean",
+      "name": "Jersey punto jacquard print",
+      "nameEn": "Jacquard knit jumper",
+      "isBuyable": true,
+      "sizeSystem": "10026",
+      "detail": {
+        "reference": "02697693-I2026",
+        "displayReference": "2697/693",
+        "colors": [
+          {
+            "id": "800",
+            "name": "Negro",
+            "reference": "C02697693800-I2026",
+            "catentryId": 226926747,
+            "sizes": [
+              {
+                "sku": 226922700,
+                "name": "XS",
+                "partnumber": "0269769380001-I2026",
+                "isBuyable": true,
+                "backSoon": "1",
+                "price": "2999",
+                "oldPrice": null,
+                "sizeType": "regular",
+                "visibilityValue": "COMING_SOON",
+                "skuDimensions": []
+              },
+              {
+                "sku": 226922699,
+                "name": "S",
+                "partnumber": "0269769380002-I2026",
+                "isBuyable": true,
+                "backSoon": "1",
+                "price": "2999",
+                "oldPrice": null,
+                "sizeType": "regular",
+                "visibilityValue": "COMING_SOON",
+                "skuDimensions": []
+              },
+              {
+                "sku": 226922702,
+                "name": "M",
+                "partnumber": "0269769380003-I2026",
+                "isBuyable": true,
+                "backSoon": "0",
+                "price": "2999",
+                "oldPrice": null,
+                "sizeType": "regular",
+                "visibilityValue": "SHOW",
+                "skuDimensions": []
+              },
+              {
+                "sku": 226922701,
+                "name": "L",
+                "partnumber": "0269769380004-I2026",
+                "isBuyable": true,
+                "backSoon": "0",
+                "price": "2999",
+                "oldPrice": null,
+                "sizeType": "regular",
+                "visibilityValue": "SHOW",
+                "skuDimensions": []
+              },
+              {
+                "sku": 226922703,
+                "name": "XL",
+                "partnumber": "0269769380005-I2026",
+                "isBuyable": true,
+                "backSoon": "0",
+                "price": "2999",
+                "oldPrice": null,
+                "sizeType": "regular",
+                "visibilityValue": "RUNNING_OUT",
+                "skuDimensions": []
+              }
+            ]
+          },
+          {
+            "id": "447",
+            "name": "Azul",
+            "reference": "C02697693447-I2026",
+            "catentryId": 226926746,
+            "sizes": [
+              {
+                "sku": 226922717,
+                "name": "XS",
+                "partnumber": "0269769344701-I2026",
+                "isBuyable": true,
+                "backSoon": "1",
+                "price": "2999",
+                "oldPrice": null,
+                "sizeType": "regular",
+                "visibilityValue": "COMING_SOON",
+                "skuDimensions": []
+              },
+              {
+                "sku": 226922716,
+                "name": "S",
+                "partnumber": "0269769344702-I2026",
+                "isBuyable": true,
+                "backSoon": "0",
+                "price": "2999",
+                "oldPrice": null,
+                "sizeType": "regular",
+                "visibilityValue": "SOLD_OUT",
+                "skuDimensions": []
+              },
+              {
+                "sku": 226922715,
+                "name": "M",
+                "partnumber": "0269769344703-I2026",
+                "isBuyable": true,
+                "backSoon": "0",
+                "price": "2999",
+                "oldPrice": null,
+                "sizeType": "regular",
+                "visibilityValue": "RUNNING_OUT",
+                "skuDimensions": []
+              },
+              {
+                "sku": 226922714,
+                "name": "L",
+                "partnumber": "0269769344704-I2026",
+                "isBuyable": true,
+                "backSoon": "1",
+                "price": "2999",
+                "oldPrice": null,
+                "sizeType": "regular",
+                "visibilityValue": "COMING_SOON",
+                "skuDimensions": []
+              },
+              {
+                "sku": 226922718,
+                "name": "XL",
+                "partnumber": "0269769344705-I2026",
+                "isBuyable": true,
+                "backSoon": "0",
+                "price": "2999",
+                "oldPrice": null,
+                "sizeType": "regular",
+                "visibilityValue": "RUNNING_OUT",
+                "skuDimensions": []
+              }
+            ]
+          },
+          {
+            "id": "806",
+            "name": "Piedra",
+            "reference": "C02697693806-I2026",
+            "catentryId": 226926749,
+            "sizes": [
+              {
+                "sku": 226922710,
+                "name": "XS",
+                "partnumber": "0269769380601-I2026",
+                "isBuyable": true,
+                "backSoon": "0",
+                "price": "2999",
+                "oldPrice": null,
+                "sizeType": "regular",
+                "visibilityValue": "RUNNING_OUT",
+                "skuDimensions": []
+              },
+              {
+                "sku": 226922709,
+                "name": "S",
+                "partnumber": "0269769380602-I2026",
+                "isBuyable": true,
+                "backSoon": "0",
+                "price": "2999",
+                "oldPrice": null,
+                "sizeType": "regular",
+                "visibilityValue": "SHOW",
+                "skuDimensions": []
+              },
+              {
+                "sku": 226922712,
+                "name": "M",
+                "partnumber": "0269769380603-I2026",
+                "isBuyable": true,
+                "backSoon": "0",
+                "price": "2999",
+                "oldPrice": null,
+                "sizeType": "regular",
+                "visibilityValue": "SHOW",
+                "skuDimensions": []
+              },
+              {
+                "sku": 226922711,
+                "name": "L",
+                "partnumber": "0269769380604-I2026",
+                "isBuyable": true,
+                "backSoon": "0",
+                "price": "2999",
+                "oldPrice": null,
+                "sizeType": "regular",
+                "visibilityValue": "SHOW",
+                "skuDimensions": []
+              },
+              {
+                "sku": 226922713,
+                "name": "XL",
+                "partnumber": "0269769380605-I2026",
+                "isBuyable": true,
+                "backSoon": "0",
+                "price": "2999",
+                "oldPrice": null,
+                "sizeType": "regular",
+                "visibilityValue": "SHOW",
+                "skuDimensions": []
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

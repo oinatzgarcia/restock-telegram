@@ -1,13 +1,13 @@
 {
   "_help": "Plantilla de configuración de restock-telegram. Copia este archivo como config.json y edita los valores. Las claves que empiezan por '_' se ignoran: son comentarios porque JSON no admite comentarios.",
-  "_limitation": "Aviso: las peticiones con requests pueden recibir bm-verify aunque salgan de una IP doméstica. Prueba del 2026-12-09 desde un Mac: HTTP 200, 2.505 bytes, bm-verify en el cuerpo y sin viewPayload. La estrategia D usa Playwright headless (Chromium) con playwright-stealth como best-effort: puede resolver desafíos JavaScript básicos de Akamai, pero no un CAPTCHA real ni detección avanzada de bots. No hay garantía de comprobaciones. ASOS no funciona con peticiones HTTP directas (403 o timeout): depende de la estrategia D con Chromium.",
-  "_playwright_help": "playwright_enabled: activa la estrategia D (true por defecto). Si requests (A/B/C) no consigue una ficha válida (por ejemplo, por bm-verify), se abre Chromium headless con playwright-stealth para cargar la ficha (en Zara se lee viewPayload). ASOS también requiere este navegador porque las peticiones HTTP directas reciben 403 o timeout. En GitHub Actions el workflow instala el navegador con 'python -m playwright install --with-deps chromium'; en local ejecuta 'python -m playwright install chromium'. No resuelve un CAPTCHA real: es best-effort.",
+  "_limitation": "Aviso: las peticiones con requests pueden recibir bm-verify aunque salgan de una IP doméstica. Prueba del 2026-12-09 desde un Mac: HTTP 200, 2.505 bytes, bm-verify en el cuerpo y sin viewPayload. La estrategia D usa Playwright headless (Chromium) con playwright-stealth como best-effort: puede resolver desafíos JavaScript básicos de Akamai, pero no un CAPTCHA real ni detección avanzada de bots. No hay garantía de comprobaciones. ASOS no funciona con peticiones HTTP directas (403 o timeout) y Bershka responde 403/Akamai a las peticiones directas: ambas dependen de la estrategia D con Chromium. En Bershka la ficha se lee del estado Nuxt/Pinia (window.__NUXT__.pinia.productDetail.currentProduct), no del HTML plano.",
+  "_playwright_help": "playwright_enabled: activa la estrategia D (true por defecto). Si requests (A/B/C) no consigue una ficha válida (por ejemplo, por bm-verify), se abre Chromium headless con playwright-stealth para cargar la ficha (en Zara se lee viewPayload; en Bershka, el estado Nuxt/Pinia). ASOS y Bershka también requieren este navegador porque las peticiones HTTP directas reciben 403 o timeout (Akamai). En GitHub Actions el workflow instala el navegador con 'python -m playwright install --with-deps chromium'; en local ejecuta 'python -m playwright install chromium'. No resuelve un CAPTCHA real: es best-effort.",
   "_token_help": "Deja telegram_bot_token vacío en GitHub. El workflow inyecta el token desde el secreto TELEGRAM_BOT_TOKEN (Settings > Secrets and variables > Actions > New repository secret). En local puedes usar la variable de entorno TELEGRAM_BOT_TOKEN, que tiene prioridad sobre este campo. Nunca hagas commit de un token.",
   "playwright_enabled": true,
   "telegram_bot_token": "",
   "_chat_ids_help": "Lista de chats que reciben avisos. Los IDs privados son positivos (por ejemplo 123456789); los de grupo son negativos (por ejemplo -1001234567890). Cada persona que quiera recibir mensajes privados debe abrir el bot y enviar /start. Ejemplo: [123456789, 987654321].",
   "chat_ids": [],
-  "_timing_help": "request_timeout_seconds: tiempo máximo por petición HTTP. min_interval_seconds: pausa mínima entre peticiones a Zara y ASOS para no disparar el anti-bot.",
+  "_timing_help": "request_timeout_seconds: tiempo máximo por petición HTTP. min_interval_seconds: pausa mínima entre peticiones a Zara, ASOS y Bershka para no disparar el anti-bot.",
   "request_timeout_seconds": 20,
   "min_interval_seconds": 2,
   "_confirmations_help": "required_confirmations: número de comprobaciones consecutivas con stock antes de avisar (2 evita falsos positivos). cooldown_minutes: minutos mínimos entre avisos del mismo producto/talla (watch item), no por chat. error_notify_cooldown_minutes: minutos entre diagnósticos de error para no llenar el chat de spam.",
@@ -16,8 +16,9 @@
   "error_notify_cooldown_minutes": 360,
   "_first_seen_help": "notify_when_first_seen_in_stock: si es true, permite que la primera observación de stock (por ejemplo, un producto que ya estaba disponible al añadirlo) pueda avisar. NO salta required_confirmations: sigue necesitando las comprobaciones configuradas. Por defecto false.",
   "notify_when_first_seen_in_stock": false,
-  "_products_help": "products: lista de productos; puedes mezclar Zara y ASOS. Campos: name (etiqueta libre para el aviso), url (URL exacta de la ficha del producto; en Zara acepta referencias p... y pT... y rechaza URLs de categoría; en ASOS usa https://www.asos.com/<tienda>/<marca>/<slug>/prd/<id>, donde <tienda> es es, us, uk... y determina país, moneda y etiquetas de talla), size (etiqueta exacta que muestra la tienda; en ASOS, por ejemplo EU 38, UK 8, US 4, M o One Size) o sizes (array de tallas), color (opcional, etiqueta exacta si hay varios colores), enabled (opcional; false para pausar). Usa size o sizes, no ambos.",
+  "_products_help": "products: lista de productos; puedes mezclar Zara, ASOS y Bershka. Campos: name (etiqueta libre para el aviso), url (URL exacta de la ficha del producto; en Zara acepta referencias p... y pT... y rechaza URLs de categoría; en ASOS usa https://www.asos.com/<tienda>/<marca>/<slug>/prd/<id>, donde <tienda> es es, us, uk... y determina país, moneda y etiquetas de talla; en Bershka usa https://www.bershka.com/es/<slug>-c<dígitos>p<id>.html (por ejemplo c0p, c1p o c1010553064p) o el formato legacy/look https://www.bershka.com/es/<slug>-l<id>, que el checker resuelve al 301; añade colorId numérico en la query para elegir color), size (etiqueta exacta que muestra la tienda; en ASOS, por ejemplo EU 38, UK 8, US 4, M o One Size; en Bershka, XS, S, M, L, XL...) o sizes (array de tallas), color (opcional, etiqueta exacta si hay varios colores), enabled (opcional; false para pausar). Usa size o sizes, no ambos.",
   "_asos_help": "ASOS: requiere Playwright/Chromium porque las peticiones HTTP directas reciben 403 o timeout. Mantén playwright_enabled en true (GitHub Actions ya instala Chromium). La tienda de la URL (es, us, uk...) manda: define país, moneda y etiquetas de talla. La talla debe ser exactamente la que muestra ASOS (EU 38, UK 8, US 4, M, One Size...).",
+  "_bershka_help": "Bershka: requiere Playwright/Chromium obligatorio porque las peticiones HTTP directas reciben 403/Akamai; mantén playwright_enabled en true. La ficha se lee del estado Nuxt/Pinia (window.__NUXT__.pinia.productDetail.currentProduct) con el navegador, no del HTML plano. URLs válidas: modernas https://www.bershka.com/es/<slug>-c<dígitos>p<id>.html (por ejemplo c0p, c1p o c1010553064p) y legacy/look https://www.bershka.com/es/<slug>-l<id> (el checker resuelve el 301 a la URL moderna equivalente). Usa colorId numérico en la query para seleccionar el color; el Worker lo conserva. La talla debe ser la etiqueta exacta de Bershka (XS, S, M, L, XL, XXS...).",
   "products": [
     {
       "_comment": "Producto de ejemplo real. Cambia \"size\": \"M\" por tu talla exacta, tal y como aparece en la web (por ejemplo \"S\", \"L\", \"38\", \"EU 38\" o \"Única\").",
@@ -38,6 +39,13 @@
       "name": "Vestido corto naranja ASOS DESIGN",
       "url": "https://www.asos.com/es/asos-design/vestido-corto-naranja-escotado-y-estructurado-con-estampado-abstracto-de-asos-design/prd/208158185",
       "size": "EU 38",
+      "enabled": true
+    },
+    {
+      "_comment": "Producto de ejemplo Bershka. La talla debe ser la etiqueta exacta de Bershka (XS, S, M, L, XL...).",
+      "name": "Sudadera capucha doble manga efecto lavado",
+      "url": "https://www.bershka.com/es/sudadera-capucha-doble-manga-efecto-lavado-c0p233392780.html",
+      "size": "M",
       "enabled": true
     }
   ]

@@ -8,7 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import ExitStack, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,6 +17,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import asos  # noqa: E402
+import bershka  # noqa: E402
 import check_stock  # noqa: E402
 import list_products  # noqa: E402
 import state  # noqa: E402
@@ -28,6 +29,9 @@ URL = (
 )
 ASOS_URL = (
     "https://www.asos.com/es/asos-design/camiseta-estampada/prd/123456789"
+)
+BERSHKA_URL = (
+    "https://www.bershka.com/es/camiseta-basica-c0p123456789.html"
 )
 
 
@@ -368,6 +372,41 @@ class MessageTests(unittest.TestCase):
         self.assertIn("ASOS", message)
         self.assertNotIn("Zara", message)
 
+    def test_restock_message_uses_bershka_retailer(self):
+        message = check_stock.build_restock_message(
+            name="Camiseta",
+            size="M",
+            color="Negro",
+            price="12.99 EUR",
+            url=BERSHKA_URL,
+            retailer="Bershka",
+        )
+        self.assertEqual(message.splitlines()[0], "🟢 Restock en Bershka")
+        self.assertIn("Camiseta", message)
+        self.assertIn("Talla: M", message)
+        self.assertIn("Color: Negro", message)
+        self.assertIn("12.99 EUR", message)
+        self.assertIn(BERSHKA_URL, message)
+
+    def test_blocked_error_message_for_bershka_uses_retailer(self):
+        message = check_stock.build_error_message(
+            name="Camiseta",
+            size="M",
+            error_text="blocked: captcha",
+            blocked=True,
+            retailer="Bershka",
+        )
+        self.assertEqual(
+            message.splitlines()[0],
+            "⚠️ Bershka ha bloqueado la comprobación (CAPTCHA). "
+            "Reintentando en el próximo ciclo.",
+        )
+        self.assertIn("Producto: Camiseta", message)
+        self.assertIn("Talla: M", message)
+        self.assertIn("blocked: captcha", message)
+        for claim in ("🟢", "Restock en Bershka", "in_stock", "En stock"):
+            self.assertNotIn(claim, message)
+
     def test_redact_hides_token_and_bot_url(self):
         token = "123456:secret"
         text = (
@@ -399,6 +438,34 @@ class RetailerForUrlTests(unittest.TestCase):
         self.assertEqual(check_stock._retailer_for_url(URL), "Zara")
         self.assertEqual(
             check_stock._retailer_for_url("https://zara.com/es/x"), "Zara"
+        )
+
+    def test_detects_bershka_and_subdomains(self):
+        self.assertEqual(check_stock._retailer_for_url(BERSHKA_URL), "Bershka")
+        self.assertEqual(
+            check_stock._retailer_for_url("https://bershka.com/es/x"), "Bershka"
+        )
+        self.assertEqual(
+            check_stock._retailer_for_url("https://WWW.BERSHKA.COM/es/x"),
+            "Bershka",
+        )
+
+    def test_bershka_lookalike_hosts_are_not_bershka(self):
+        for value in (
+            "https://notbershka.com/es/x",
+            "https://bershka.com.evil.example/es/x",
+            "https://bershka.es/es/x",
+        ):
+            self.assertEqual(
+                check_stock._retailer_for_url(value), "la tienda"
+            )
+
+    def test_client_for_url_returns_the_matching_module(self):
+        self.assertIs(check_stock._client_for_url(ASOS_URL), asos)
+        self.assertIs(check_stock._client_for_url(BERSHKA_URL), bershka)
+        self.assertIs(check_stock._client_for_url(URL), zara)
+        self.assertIs(
+            check_stock._client_for_url("https://example.com/x"), zara
         )
 
     def test_unknown_or_invalid_url_never_raises(self):
@@ -550,6 +617,120 @@ class AsosIntegrationTests(unittest.TestCase):
         self.assertEqual(message.splitlines()[0], "🟢 Restock en ASOS")
 
 
+class BershkaIntegrationTests(unittest.TestCase):
+    def test_process_url_group_uses_bershka_client_for_bershka_url(self):
+        product = check_stock.ProductConfig(
+            name="Camiseta", url=BERSHKA_URL, size="M", color=None
+        )
+        config = _app_config(products=[product], required_confirmations=1)
+        reference = object()
+        product_info = object()
+        session = object()
+        browser = object()
+        result = SimpleNamespace(
+            status="out_of_stock",
+            color_name="Negro",
+            product_name="Camiseta",
+            price_amount=12.99,
+            price_currency="EUR",
+        )
+        other_mocks = []
+
+        with tempfile.TemporaryDirectory() as raw_directory:
+            state_path = Path(raw_directory) / "state.json"
+            state_data = state.new_state()
+
+            with patch.object(
+                check_stock.bershka,
+                "parse_product_url",
+                return_value=reference,
+            ) as bershka_parse, patch.object(
+                check_stock.bershka,
+                "fetch_product",
+                return_value=product_info,
+            ) as bershka_fetch, patch.object(
+                check_stock.bershka, "select_size", return_value=result
+            ) as bershka_select, ExitStack() as stack:
+                for module in (check_stock.asos, check_stock.zara):
+                    for name in (
+                        "parse_product_url",
+                        "fetch_product",
+                        "select_size",
+                    ):
+                        other_mocks.append(
+                            stack.enter_context(patch.object(module, name))
+                        )
+                check_stock._process_url_group(
+                    config,
+                    state_data,
+                    state_path,
+                    BERSHKA_URL,
+                    [product],
+                    session=session,
+                    dry_run=False,
+                    stats=check_stock.RunStats(),
+                    browser=browser,
+                )
+
+            loaded = state.load_state(state_path)
+
+        bershka_parse.assert_called_once_with(BERSHKA_URL)
+        self.assertIs(bershka_fetch.call_args.args[0], reference)
+        self.assertIs(bershka_fetch.call_args.args[1], session)
+        self.assertEqual(bershka_fetch.call_args.kwargs["timeout"], 20.0)
+        self.assertEqual(bershka_fetch.call_args.kwargs["min_interval"], 0.0)
+        self.assertIs(bershka_fetch.call_args.kwargs["browser"], browser)
+        bershka_select.assert_called_once_with(product_info, "M", None)
+        for mock in other_mocks:
+            mock.assert_not_called()
+
+        saved = loaded["items"][state.state_key(BERSHKA_URL, "M", None)]
+        self.assertEqual(saved["last_check_status"], "out_of_stock")
+        self.assertEqual(saved["status"], "out_of_stock")
+        self.assertEqual(saved["last_price"], "12.99 EUR")
+
+    def test_bershka_blocked_fetch_marks_blocked_and_keeps_status(self):
+        product = check_stock.ProductConfig(
+            name="Camiseta", url=BERSHKA_URL, size="M", color=None
+        )
+        config = _app_config(products=[product])
+
+        with tempfile.TemporaryDirectory() as raw_directory:
+            state_path = Path(raw_directory) / "state.json"
+            state_data = state.new_state()
+            _, entry = check_stock._ensure_state_item(state_data, product)
+            entry["status"] = "out_of_stock"
+            state.save_state(state_path, state_data)
+
+            with patch.object(
+                check_stock.bershka,
+                "parse_product_url",
+                return_value=object(),
+            ), patch.object(
+                check_stock.bershka,
+                "fetch_product",
+                side_effect=bershka.BershkaBlocked("captcha"),
+            ):
+                check_stock._process_url_group(
+                    config,
+                    state_data,
+                    state_path,
+                    BERSHKA_URL,
+                    [product],
+                    session=object(),
+                    dry_run=False,
+                    stats=check_stock.RunStats(),
+                    browser=None,
+                )
+
+            loaded = state.load_state(state_path)
+
+        saved = loaded["items"][state.state_key(BERSHKA_URL, "M", None)]
+        self.assertEqual(saved["last_check_status"], "blocked")
+        self.assertEqual(saved["status"], "out_of_stock")
+        self.assertIn("blocked", saved["last_error"])
+
+
 class ErrorNotificationTests(unittest.TestCase):
     def test_blocked_diagnostic_uses_requested_phrase_and_respects_cooldown(
         self,
@@ -596,6 +777,20 @@ class ErrorNotificationTests(unittest.TestCase):
             entry["last_error_notified_at"],
             "2026-12-09T12:00:00Z",
         )
+
+
+class DescribeErrorTests(unittest.TestCase):
+    def test_bershka_error_includes_kind_message_and_retry_after(self):
+        text = check_stock._describe_error(
+            bershka.BershkaRateLimited("slow down", retry_after=30)
+        )
+        self.assertEqual(text, "rate_limited: slow down (retry_after=30s)")
+
+    def test_bershka_error_without_retry_after(self):
+        text = check_stock._describe_error(
+            bershka.BershkaSizeNotFound("talla no disponible")
+        )
+        self.assertEqual(text, "size_not_found: talla no disponible")
 
 
 class BlockedCheckTests(unittest.TestCase):
