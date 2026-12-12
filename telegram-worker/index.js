@@ -434,9 +434,14 @@ function deriveName(url) {
       const prdIndex = segments.findIndex(
         (segment) => segment.toLowerCase() === "prd",
       );
+      const productId =
+        prdIndex >= 0 ? segments[prdIndex + 1] || "" : "";
       const slug = prdIndex > 0 ? segments[prdIndex - 1] : "";
+      const isStoreCode = /^(?:[a-z]{2}|com|row|roe|ww)$/i.test(slug);
       const name = slug.replace(/-/g, " ").replace(/\s+/g, " ").trim();
-      if (!name) return "Producto ASOS";
+      if (!name || isStoreCode || slug.toLowerCase() === "prd") {
+        return productId ? `ASOS ${productId}` : "Producto ASOS";
+      }
       return name.charAt(0).toUpperCase() + name.slice(1);
     }
 
