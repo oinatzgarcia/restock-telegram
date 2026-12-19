@@ -19,12 +19,6 @@
   "_products_help": "products: lista de productos. Campos: name (etiqueta libre), url (URL exacta de la ficha del producto; acepta referencias p... y pT..., y rechaza URLs de categoría), size (talla exacta) o sizes (array), color (opcional, etiqueta exacta), enabled (opcional; false para pausar). Usa size o sizes, no ambos.",
   "products": [
     {
-      "name": "Top Perkins encaje",
-      "url": "https://www.zara.com/es/es/top-perkins-encaje-p01355471.html?v1=559586097",
-      "size": "M",
-      "enabled": true
-    },
-    {
       "name": "ASOS 211468528",
       "url": "https://www.asos.com/es/prd/211468528",
       "size": "36",
